@@ -96,7 +96,7 @@
     var every = parseInt(root.getAttribute('data-refresh'), 10) * 1000;
     setInterval(function () {
       if (document.hidden) return;
-      fetch(window.location.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'refresh' } })
+      fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'refresh' } })
         .then(function (r) { return r.ok ? r.text() : null; })
         .then(function (html) {
           if (!html) return;

@@ -129,6 +129,7 @@
     root.querySelector('[data-icon-pause]').hidden = paused;
     root.querySelector('[data-icon-play]').hidden = !paused;
     show(index);
+    refresh();
   }
   function fullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
@@ -153,8 +154,15 @@
     else if (e.key === 'f' || e.key === 'F') fullscreen();
   });
 
-  setInterval(function () {
-    fetch(window.location.href, { credentials: 'same-origin' })
+  // Live data keeps refreshing while the slides are paused (and after they are
+  // resumed): only the slide rotation stops, never the numbers.
+  var busy = false;
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    var url = window.location.pathname + window.location.search;
+    url += (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();   // never a cached copy
+    fetch(url, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.text() : null; })
       .then(function (html) {
         if (!html) return;
@@ -166,8 +174,12 @@
         var all = slides();
         all.forEach(function (s, n) { s.hidden = n !== index % all.length; s.style.animation = 'none'; });
       })
-      .catch(function () { /* keep the last good data */ });
-  }, DATA_MS);
+      .catch(function () { /* keep the last good data */ })
+      .then(function () { busy = false; });
+  }
+  setInterval(refresh, DATA_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
 
   show(0);
   hide = setTimeout(wake, 1000);

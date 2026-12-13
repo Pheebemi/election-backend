@@ -5,6 +5,7 @@ services.py); saving results and managing clerks use the same rules as the API.
 from functools import wraps
 
 from django.contrib import messages
+from django.views.decorators.cache import never_cache
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
@@ -91,6 +92,7 @@ def pick(queryset, value):
 # Public pages
 # ---------------------------------------------------------------------------
 
+@never_cache
 def home(request):
     current_election(request)
     board = services.results_board(request)
@@ -110,6 +112,7 @@ def home(request):
     })
 
 
+@never_cache
 def present(request):
     current_election(request)
     board = services.results_board(request)
