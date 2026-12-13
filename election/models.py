@@ -314,3 +314,12 @@ class ApcWardResult(WardResult):
         proxy = True
         verbose_name = 'Ward Result (APC)'
         verbose_name_plural = 'Ward Results (APC)'
+
+
+class LoginFailure(models.Model):
+    """One wrong-password attempt. Too many for one username in a short time locks that username out for a while."""
+    username = models.CharField(max_length=150, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']

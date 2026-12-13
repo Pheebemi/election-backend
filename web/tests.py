@@ -375,3 +375,43 @@ class OverVotingTests(TestCase):
     def test_clerk_cannot_open_admin_page(self):
         self.client.force_login(self.clerk)
         self.assertNotEqual(self.client.get('/dashboard/overvoting/').status_code, 200)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class LoginLockoutTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user('lock_clerk', password='Right-pass-123!')
+
+    def bad(self, n):
+        for _ in range(n):
+            self.client.post('/login/', {'username': 'lock_clerk', 'password': 'wrong'})
+
+    def test_five_wrong_passwords_lock_the_username(self):
+        self.bad(5)
+        r = self.client.post('/login/', {'username': 'lock_clerk', 'password': 'Right-pass-123!'})
+        self.assertEqual(r.status_code, 200)                 # stays on login page
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_four_wrong_then_right_still_works_and_resets(self):
+        self.bad(4)
+        r = self.client.post('/login/', {'username': 'lock_clerk', 'password': 'Right-pass-123!'})
+        self.assertEqual(r.status_code, 302)
+        self.bad(4)                                          # counter was reset
+        r = self.client.post('/login/', {'username': 'lock_clerk', 'password': 'Right-pass-123!'})
+        self.assertEqual(r.status_code, 302)
+
+    def test_lockout_ends_after_the_window(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from election.models import LoginFailure
+        self.bad(5)
+        LoginFailure.objects.update(created_at=timezone.now() - timedelta(minutes=16))
+        r = self.client.post('/login/', {'username': 'lock_clerk', 'password': 'Right-pass-123!'})
+        self.assertEqual(r.status_code, 302)
+
+    def test_api_login_is_locked_too(self):
+        for _ in range(5):
+            self.client.post('/api/auth/login/', {'username': 'lock_clerk', 'password': 'x'}, content_type='application/json')
+        r = self.client.post('/api/auth/login/', {'username': 'lock_clerk', 'password': 'Right-pass-123!'}, content_type='application/json')
+        self.assertEqual(r.status_code, 400)

@@ -230,9 +230,16 @@ CSRF_TRUSTED_ORIGINS = [
     "https://agbukefas2027.com",
     "https://www.agbukefas2027.com",
     "https://apctaraba.vercel.app",   # apc portal
-    "https://*.vercel.app",
+    "https://election-backend.vercel.app",
+    "https://election-backend-pheebemis-projects.vercel.app",
 ] + env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Tell browsers to use HTTPS only (not for subdomains, which may host other apps).
+SECURE_HSTS_SECONDS = 0 if DEBUG else 31536000
+
+# Lock a username out for 15 minutes after 5 wrong passwords (see election/lockout.py).
+AUTHENTICATION_BACKENDS = ['election.lockout.LockoutBackend']
 
 # Cookies. The web pages and the API are served from the same site, and the
 # apc frontend authenticates with a token header, so Lax is enough.
