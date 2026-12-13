@@ -4,6 +4,41 @@
 <div class="min-h-screen bg-slate-50 text-slate-900 dark:bg-brand-950 dark:text-slate-50" data-refresh="60">
   {% include "web/includes/site_header.html" with action_template="web/includes/home_header_action.html" %}
 
+  {# Governorship candidate banner #}
+  <style>
+    .gov{background:linear-gradient(110deg,#ffffff 0%,#f1f8f3 55%,#dff1e5 100%);border-bottom:4px solid #16a34a;overflow:hidden}
+    .gov-in{max-width:80rem;margin:0 auto;display:grid;gap:22px;align-items:center;padding:28px 16px;grid-template-columns:1fr}
+    .gov-logo{width:min(250px,64vw);justify-self:center;border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.18)}
+    .gov-k{font-weight:800;letter-spacing:.2em;text-transform:uppercase;font-size:12px;color:#15803d}
+    .gov h2{margin:4px 0 0;font-weight:900;line-height:.92;letter-spacing:-.02em;font-size:clamp(48px,11vw,108px);color:#15803d;text-transform:uppercase}
+    .gov h2 span{color:#dc2626}
+    .gov-name{margin-top:12px;font-size:clamp(18px,3vw,28px);font-weight:800;color:#0f172a}
+    .gov-sub{margin-top:4px;font-size:clamp(14px,2vw,18px);font-weight:600;color:#475569}
+    .gov-tag{display:inline-block;margin-top:14px;background:#15803d;color:#fff;font-weight:800;font-size:clamp(13px,2vw,16px);padding:9px 16px;border-radius:999px}
+    .gov-pics{display:grid;gap:10px;grid-template-columns:1fr}
+    .gov-pics img{display:block;width:100%;height:100%;object-fit:cover;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.2);border:3px solid #fff}
+    .gov-pics .a{aspect-ratio:4/3}.gov-pics .b{aspect-ratio:9/10}
+    @media(min-width:640px){.gov-pics{grid-template-columns:1.5fr 1fr}.gov-pics .a,.gov-pics .b{aspect-ratio:auto;min-height:240px}}
+    @media(min-width:1024px){.gov-in{grid-template-columns:230px 1.15fr 1fr;gap:34px;padding:34px 32px}.gov-logo{width:230px}}
+    @media print{.gov{display:none}}
+  </style>
+  <section class="gov" aria-label="Governor Agbu Kefas">
+    <div class="gov-in">
+      <img class="gov-logo" src="{% static 'web/img/kefas-logo.jpg' %}" alt="#KefasAgain2027 - Let the great work continue">
+      <div>
+        <p class="gov-k">APC · Taraba State Governorship</p>
+        <h2>Kefas <span>Again</span> 2027</h2>
+        <p class="gov-name">Governor Agbu Kefas</p>
+        <p class="gov-sub">Let the great work continue</p>
+        <span class="gov-tag">&#10003; #KefasAgain2027</span>
+      </div>
+      <div class="gov-pics">
+        <img class="a" src="{% static 'web/img/kefas-podium.jpg' %}" alt="Governor Agbu Kefas addressing a rally" loading="lazy">
+        <img class="b" src="{% static 'web/img/kefas-rally.jpg' %}" alt="Governor Agbu Kefas at APC campaign rallies" loading="lazy">
+      </div>
+    </div>
+  </section>
+
   {# Hero: built to be read from across the room on a projector #}
   <section class="relative overflow-hidden border-b-4 border-gold-400 bg-brand-900 text-white">
     <div class="pointer-events-none absolute -right-40 -top-40 size-[520px] rounded-full bg-brand-700/40"></div>
