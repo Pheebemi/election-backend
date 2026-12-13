@@ -68,6 +68,7 @@
               <a {% if not override %}href="?lga={{ lga.id }}&ward={{ ward.id }}&pu={{ u.id }}"{% endif %} class="flex w-full items-center gap-3 px-4 py-2.5 text-left transition {% if override %}cursor-default{% elif u.id == pu.id %}bg-brand-50 dark:bg-brand-500/10{% else %}hover:bg-slate-50 dark:hover:bg-white/5{% endif %}">
                 <span class="flex size-5 flex-none items-center justify-center rounded-full {% if u.has_results %}bg-brand-500 text-white{% else %}border border-slate-300 dark:border-white/20{% endif %}" aria-label="{% if u.has_results %}Has results{% else %}No results yet{% endif %}">{% if u.has_results %}{% include "web/includes/icon.html" with name="check" cls="size-3.5" stroke="3" %}{% endif %}</span>
                 <span class="min-w-0 flex-1 truncate {% if not override and u.id == pu.id %}font-semibold text-brand-800 dark:text-brand-100{% endif %}">{{ u.name }}</span>
+                {% if u.registered_voters %}<span class="flex-none text-xs tabular-nums text-slate-400">{{ u.registered_voters|num }} voters</span>{% endif %}
                 {% if u.has_results %}<span class="flex-none text-xs font-medium text-brand-700 dark:text-brand-300">Done</span>{% endif %}
               </a>
             </li>
@@ -91,7 +92,16 @@
         {% if override %}
         <div class="mb-3 rounded-lg border border-amber-500/40 bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">Ward override active — these values replace all polling unit sums for this ward in charts and reports.</div>
         {% endif %}
-        <form method="post" class="space-y-4" data-votes>
+        {% if can_save %}
+        <div class="mb-4 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-300">Registered voters{% if override %} in this ward{% endif %}</p>
+            <p class="text-lg font-semibold tabular-nums text-slate-900 dark:text-white">{% if registered %}{{ registered|num }}{% else %}Not on record{% endif %}</p>
+          </div>
+          {% if registered %}<p class="text-right text-xs text-slate-500 dark:text-slate-300">Votes cannot be<br>more than this</p>{% endif %}
+        </div>
+        {% endif %}
+        <form method="post" class="space-y-4" data-votes data-registered="{{ registered|default:0 }}">
           <input type="hidden" name="election" value="{{ election.slug }}">
           {% csrf_token %}
           <input type="hidden" name="mode" value="{{ mode }}">
@@ -120,6 +130,7 @@
             </div>
             <span class="text-brand-500 dark:text-brand-300">{% include "web/includes/icon.html" with name="check-circle" cls="size-6" %}</span>
           </div>
+          <p data-over {% if not over_voted %}hidden{% endif %} class="rounded-lg border border-red-400/50 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-200">Over-voting: the total is more than the {{ registered|num }} registered voters. Please check the numbers.</p>
           <button type="submit" {% if not can_save %}disabled{% endif %} class="btn w-full disabled:opacity-50 {% if override %}bg-amber-500 text-amber-950 hover:bg-amber-400{% else %}bg-brand-600 text-white hover:bg-brand-500 dark:bg-brand-500 dark:text-brand-950 dark:hover:bg-brand-400{% endif %}">Save results</button>
         </form>
       </div>

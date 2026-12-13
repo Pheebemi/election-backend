@@ -1,7 +1,7 @@
 from django.test import TestCase, override_settings
 
 from election.models import (
-    ElectionResult, LocalGovernmentArea, PoliticalParty, PollingUnit, ResultChange, User, Ward, WardResult,
+    Election, ElectionResult, LocalGovernmentArea, PoliticalParty, PollingUnit, ResultChange, User, Ward, WardResult,
 )
 
 
@@ -330,3 +330,48 @@ class TurnoutTests(TestCase):
         r = self.client.get('/')
         self.assertNotContains(r, 'registered voters')
         self.assertNotContains(r, 'turnout')
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class OverVotingTests(TestCase):
+    """Clerks see each polling unit's registered voters; admins get an over-voting list for both elections."""
+
+    @classmethod
+    def setUpTestData(cls):
+        lga = LocalGovernmentArea.objects.create(name='Jalingo', code='07')
+        ward = Ward.objects.create(name='Barade', lga=lga)
+        cls.pu = PollingUnit.objects.create(name='Barade School', ward=ward, registered_voters=500)
+        cls.ok = PollingUnit.objects.create(name='Barade Market', ward=ward, registered_voters=500)
+        cls.apc = PoliticalParty.objects.create(name='All Progressives Congress', abbreviation='APC', color='#264b5e')
+        cls.pdp = PoliticalParty.objects.create(name='Peoples Democratic Party', abbreviation='PDP', color='#0a8')
+        cls.gov = Election.objects.get(slug='governorship')
+        cls.pres = Election.objects.get(slug='presidential')
+        # Governorship: 450 + 100 = 550 > 500 (over). Presidential: 200 (fine).
+        ElectionResult.objects.create(polling_unit=cls.pu, party=cls.apc, votes=450, election=cls.gov)
+        ElectionResult.objects.create(polling_unit=cls.pu, party=cls.pdp, votes=100, election=cls.gov)
+        ElectionResult.objects.create(polling_unit=cls.pu, party=cls.apc, votes=200, election=cls.pres)
+        ElectionResult.objects.create(polling_unit=cls.ok, party=cls.apc, votes=300, election=cls.gov)
+        cls.admin = User.objects.create_user('boss', password='pw', role='admin')
+        cls.clerk = User.objects.create_user('clerk1', password='pw', role='clerk')
+        cls.clerk.assigned_lgas.add(lga)
+
+    def test_clerk_sees_registered_voters_on_entry_page(self):
+        self.client.force_login(self.clerk)
+        r = self.client.get(f'/dashboard/?lga={self.pu.ward.lga_id}&ward={self.pu.ward_id}&pu={self.pu.id}')
+        self.assertContains(r, 'Registered voters')
+        self.assertContains(r, 'data-registered="500"')
+        self.assertContains(r, 'Over-voting: the total is more than the 500 registered voters')
+
+    def test_admin_page_lists_over_voting_for_both_elections(self):
+        self.client.force_login(self.admin)
+        r = self.client.get('/dashboard/overvoting/')
+        self.assertContains(r, 'Barade School')
+        self.assertNotContains(r, 'Barade Market')
+        self.assertContains(r, '+50')            # 550 - 500, governorship only
+        self.assertContains(r, 'Governorship')
+        self.assertContains(r, 'Presidential')
+        self.assertContains(r, 'Nothing flagged for Presidential')
+
+    def test_clerk_cannot_open_admin_page(self):
+        self.client.force_login(self.clerk)
+        self.assertNotEqual(self.client.get('/dashboard/overvoting/').status_code, 200)

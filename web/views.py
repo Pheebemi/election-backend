@@ -12,6 +12,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import F, Q, Sum
 import io
 import re
 
@@ -34,6 +35,7 @@ NAV = [
     ('web:entry', 'Enter results', 'pen-square', False),
     ('web:progress', 'Progress', 'clipboard-list', False),
     ('web:reports', 'Reports', 'file-spreadsheet', False),
+    ('web:overvoting', 'Over-voting check', 'shield-check', True),
     ('web:history', 'Change history', 'history', True),
     ('web:clerks', 'Clerks', 'users', True),
     ('web:parties', 'Parties', 'flag', True),
@@ -198,6 +200,12 @@ def entry(request):
                             defaults={'votes': v, 'entered_by': request.user},
                         )
                 messages.success(request, 'Results saved successfully!')
+                registered = (sum(target.polling_units.values_list('registered_voters', flat=True))
+                              if override else target.registered_voters)
+                if registered and sum(votes.values()) > registered:
+                    messages.warning(
+                        request, f'Check these numbers: {sum(votes.values()):,} votes is more than the '
+                                 f'{registered:,} registered voters here. Please confirm they are correct.')
         query = {'lga': lga.id if lga else '', 'ward': ward.id if ward else '', 'pu': pu.id if pu else '',
                  'election': election.slug}
         if override:
@@ -211,10 +219,15 @@ def entry(request):
     else:
         existing = {}
     reported = sum(1 for u in units if u.has_results)
+    if override:
+        registered = sum(u.registered_voters for u in units)
+    else:
+        registered = pu.registered_voters if pu else 0
     return dash(request, 'web/dash/entry.html', 'Enter results', 'web:entry',
                 lgas=lgas, lga=lga, wards=wards, ward=ward, units=units, pu=pu, parties=parties,
                 mode='ward' if override else 'pu', mode_override=override,
                 existing=existing, existing_total=sum(existing.values()),
+                registered=registered, over_voted=bool(registered and sum(existing.values()) > registered),
                 can_save=bool(ward if override else pu),
                 units_reported=reported, units_pct=round(reported / len(units) * 100) if units else 0)
 
@@ -293,6 +306,37 @@ def history(request):
                 page_obj=page_obj, paginator=paginator, unit=unit,
                 lgas=user_lgas(request.user), lga_id=int(filters['lga']) if 'lga' in filters else None,
                 kind=filters.get('kind', ''), base_query=urlencode(filters) + '&' if filters else '')
+
+
+@admin_required
+def overvoting(request):
+    """Every polling unit (and ward override) with more votes than registered voters, for both elections."""
+    sections = []
+    ward_reg = dict(PollingUnit.objects.filter(dataset=DATASET).values_list('ward_id').annotate(n=Sum('registered_voters')))
+    for election in Election.objects.order_by('order'):
+        units = (PollingUnit.objects.filter(dataset=DATASET, registered_voters__gt=0)
+                 .annotate(total=Sum('results__votes', filter=Q(results__election=election)))
+                 .filter(total__gt=F('registered_voters'))
+                 .select_related('ward__lga'))
+        rows = [{'pu': u, 'ward': u.ward, 'lga': u.ward.lga, 'registered': u.registered_voters, 'votes': u.total,
+                 'excess': u.total - u.registered_voters,
+                 'pct': round(u.total / u.registered_voters * 100)} for u in units]
+        rows.sort(key=lambda r: -r['excess'])
+        wards = []
+        overrides = (WardResult.objects.filter(election=election, ward__lga__dataset=DATASET)
+                     .values('ward_id').annotate(total=Sum('votes')))
+        by_ward = {w.id: w for w in Ward.objects.filter(id__in=[o['ward_id'] for o in overrides]).select_related('lga')}
+        for o in overrides:
+            reg = ward_reg.get(o['ward_id']) or 0
+            if reg and o['total'] > reg:
+                wards.append({'ward': by_ward[o['ward_id']], 'registered': reg, 'votes': o['total'],
+                              'excess': o['total'] - reg, 'pct': round(o['total'] / reg * 100)})
+        wards.sort(key=lambda r: -r['excess'])
+        sections.append({'election': election, 'rows': rows, 'wards': wards,
+                         'count': len(rows) + len(wards)})
+    return dash(request, 'web/dash/overvoting.html', 'Over-voting check', 'web:overvoting',
+                sections=sections, total_flags=sum(s['count'] for s in sections),
+                has_register=PollingUnit.objects.filter(dataset=DATASET, registered_voters__gt=0).exists())
 
 
 @admin_required

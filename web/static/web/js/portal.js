@@ -161,6 +161,10 @@
     });
     var out = form.querySelector('[data-vote-total]');
     if (out) out.textContent = total.toLocaleString();
+    var reg = parseInt(form.getAttribute('data-registered'), 10) || 0;
+    var warn = form.querySelector('[data-over]');
+    if (warn) warn.hidden = !(reg > 0 && total > reg);
+    if (out) out.style.color = (reg > 0 && total > reg) ? '#dc2626' : '';
   });
 })();
 

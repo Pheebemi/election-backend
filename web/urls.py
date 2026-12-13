@@ -15,6 +15,7 @@ urlpatterns = [
     path('dashboard/progress/', views.progress, name='progress'),
     path('dashboard/reports/', views.reports, name='reports'),
     path('dashboard/reports/export.<str:fmt>', views.export, name='export'),
+    path('dashboard/overvoting/', views.overvoting, name='overvoting'),
     path('dashboard/history/', views.history, name='history'),
     path('dashboard/clerks/', views.clerks, name='clerks'),
     path('dashboard/parties/', views.parties, name='parties'),
