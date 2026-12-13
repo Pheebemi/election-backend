@@ -46,6 +46,7 @@ DEBUG = env_bool('DJANGO_DEBUG', False)
 ALLOWED_HOSTS = [
     'localhost', '127.0.0.1',
     '.vercel.app', 'tarabaelection.pheedev.online',
+    'agbukefas2027.com', 'www.agbukefas2027.com',
 ] + env_list('DJANGO_ALLOWED_HOSTS')
 
 
@@ -226,6 +227,8 @@ CORS_ALLOW_CREDENTIALS = True
 # CSRF settings for API
 CSRF_TRUSTED_ORIGINS = [
     "https://tarabaelection.pheedev.online",   # main portal
+    "https://agbukefas2027.com",
+    "https://www.agbukefas2027.com",
     "https://apctaraba.vercel.app",   # apc portal
     "https://*.vercel.app",
 ] + env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
