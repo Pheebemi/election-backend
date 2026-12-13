@@ -3,9 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}2027 Taraba State Election Portal — Situation Room{% endblock %}</title>
-  <meta name="description" content="2027 Taraba State Election Portal — live results situation room">
-  <link rel="icon" href="{% static 'web/img/favicon.ico' %}">
+  <title>{% block title %}Agbu Kefas 2027 — Live results{% endblock %}</title>
+  <meta name="description" content="Agbu Kefas 2027 — live election results">
+  <meta name="theme-color" content="#15803d">
+  <link rel="icon" href="{% static 'web/img/favicon.ico' %}" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'web/img/favicon-32.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'web/img/apple-touch-icon.png' %}">
   {# Before paint, so there is no flash of the wrong theme. Light unless dark was chosen. #}
   <script>(function(){try{document.documentElement.classList.toggle('dark',localStorage.getItem('theme')==='dark');}catch(e){}})();</script>
   <link rel="stylesheet" href="{% static 'web/css/styles.css' %}">

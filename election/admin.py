@@ -7,9 +7,9 @@ from .models import (
     ApcElectionResult, ApcWardResult, ResultChange,
 )
 
-admin.site.site_header = "Taraba Election Portal Admin"
-admin.site.site_title = "Election Admin"
-admin.site.index_title = "Welcome to Election Portal Administration"
+admin.site.site_header = "Agbu Kefas 2027 Admin"
+admin.site.site_title = "Agbu Kefas 2027"
+admin.site.index_title = "Agbu Kefas 2027 administration"
 
 
 # ---------------------------------------------------------------------------

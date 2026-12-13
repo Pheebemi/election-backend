@@ -1,4 +1,4 @@
-# Taraba State Election Portal
+# Agbu Kefas 2027 - election portal
 
 One Django project, hosted on Vercel with a Neon Postgres database:
 

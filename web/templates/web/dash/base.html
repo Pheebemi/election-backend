@@ -1,5 +1,5 @@
 {% extends "web/base.html" %}
-{% block title %}{{ page_title }} · Situation Room{% endblock %}
+{% block title %}{{ page_title }} · Agbu Kefas 2027{% endblock %}
 {% block body %}
 <div class="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-brand-950 dark:text-slate-50">
   <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-brand-900 text-white transition-transform duration-200 data-[open]:translate-x-0 lg:static lg:translate-x-0">
@@ -7,7 +7,7 @@
     <div class="flex h-16 items-center gap-3 border-b border-white/10 px-4">
       {% include "web/includes/brand_mark.html" with cls="size-9" %}
       <span class="min-w-0 leading-tight">
-        <span class="block truncate font-bold">Situation Room</span>
+        <span class="block truncate font-bold">Agbu Kefas 2027</span>
         <span class="block text-xs text-brand-200">{% if is_admin %}Admin{% else %}Data clerk{% endif %}</span>
       </span>
       <button type="button" data-sidebar="close" class="ml-auto text-brand-200 hover:text-white lg:hidden" aria-label="Close menu">{% include "web/includes/icon.html" with name="x" cls="size-5" %}</button>
