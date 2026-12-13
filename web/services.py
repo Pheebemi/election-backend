@@ -16,7 +16,9 @@ from django.core.exceptions import PermissionDenied
 from election.views import (
     ClerkViewSet, ElectionResultViewSet, PollingUnitViewSet, ResultChangeViewSet,
 )
-from election.models import PoliticalParty
+from django.db.models import Sum
+
+from election.models import PoliticalParty, PollingUnit
 
 MAP_FILE = Path(__file__).resolve().parent / 'data' / 'taraba_map.json'
 NO_DATA = 'rgba(148,163,184,0.30)'
@@ -114,6 +116,7 @@ def results_board(request):
         r['pct'] = round(r['votes'] / grand * 100, 1) if grand else 0.0
 
     reported = {l['lga']: l for l in st['by_lga']}
+    registered = dict(PollingUnit.objects.values_list('ward__lga__name').annotate(n=Sum('registered_voters')))
     lgas = []
     for row in chart['bar']:
         votes = sorted(
@@ -124,8 +127,10 @@ def results_board(request):
             v['pct'] = round(v['votes'] / total * 100, 1) if total else 0.0
             v['bar'] = round(v['votes'] / top * 100, 1)
         s = reported.get(row['lga'], {})
+        reg = registered.get(row['lga']) or 0
         lgas.append({
             'name': row['lga'], 'total': total, 'votes': votes,
+            'registered': reg, 'turnout': round(total / reg * 100, 1) if reg else 0.0,
             'winner': votes[0] if total else None,
             'reported': s.get('reported_polling_units', 0), 'polling_units': s.get('polling_units', 0),
             'reported_pct': percent(s.get('reported_polling_units', 0), s.get('polling_units', 0)),
@@ -133,10 +138,13 @@ def results_board(request):
     top_party = totals[0]['votes'] if totals else 0
     for r in totals:
         r['bar'] = round(r['votes'] / top_party * 100, 1) if top_party else 0
+    registered_total = sum(registered.values())
     return {
         'parties': parties,
         'totals': totals,
         'grand_total': grand,
+        'registered': registered_total,
+        'turnout': round(grand / registered_total * 100, 1) if registered_total else 0.0,
         'leader': totals[0] if grand else None,
         'runner_up': totals[1] if grand and len(totals) > 1 else None,
         'lead': (totals[0]['votes'] - totals[1]['votes']) if grand and len(totals) > 1 else 0,

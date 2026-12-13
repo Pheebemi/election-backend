@@ -28,6 +28,7 @@
         <div class="col-span-5">
           <p class="text-[2.2vh] font-semibold uppercase tracking-[0.25em] text-brand-200">{{ election.name }} · total votes</p>
           <p class="mt-[1vh] text-[13vh] font-extrabold leading-none tabular-nums text-gold-400">{{ board.grand_total|num }}</p>
+          {% if board.registered %}<p class="mt-[1vh] text-[2.6vh] text-brand-100"><span class="font-bold tabular-nums text-white">{{ board.turnout|floatformat:1 }}%</span> turnout · {{ board.registered|num }} registered voters</p>{% endif %}
           {% if board.leader and board.runner_up %}
           <div class="mt-[4vh] flex items-center gap-[1.2vw] rounded-2xl bg-white/10 p-[2.5vh]">
             {% include "web/includes/party_badge.html" with party=board.leader cls="size-[9vh]" %}
@@ -49,6 +50,7 @@
           <p class="text-[2.2vh] font-semibold uppercase tracking-[0.25em] text-brand-200">Local Government {{ forloop.counter }} of {{ board.lgas|length }}</p>
           <h1 class="mt-[1vh] text-[10vh] font-extrabold leading-[1.02] tracking-tight">{{ lga.name }}</h1>
           <p class="mt-[2vh] text-[3vh] text-brand-100"><span class="font-extrabold tabular-nums text-white">{{ lga.total|num }}</span> votes counted</p>
+          {% if lga.registered %}<p class="mt-[1vh] text-[2.6vh] text-brand-100"><span class="font-bold tabular-nums text-white">{{ lga.turnout|floatformat:1 }}%</span> turnout · {{ lga.registered|num }} registered</p>{% endif %}
           {% if lga.polling_units %}
           <div class="mt-[3vh] max-w-[28vw]">
             <div class="flex justify-between text-[2vh] text-brand-200"><span>Polling units reported</span><span class="tabular-nums">{{ lga.reported }} / {{ lga.polling_units }}</span></div>

@@ -298,3 +298,35 @@ class PartyTests(TestCase):
         self.assertTrue(PoliticalParty.objects.filter(pk=self.apc.pk).exists())     # has results: kept
         self.client.post('/dashboard/parties/', {'action': 'delete', 'party': lp.pk})
         self.assertFalse(PoliticalParty.objects.filter(pk=lp.pk).exists())
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class TurnoutTests(TestCase):
+    """Turnout = votes counted / registered voters, per LGA and for the whole state."""
+
+    @classmethod
+    def setUpTestData(cls):
+        lga = LocalGovernmentArea.objects.create(name='Jalingo', code='07')
+        lga2 = LocalGovernmentArea.objects.create(name='Wukari', code='16')
+        ward = Ward.objects.create(name='Barade', lga=lga)
+        ward2 = Ward.objects.create(name='Puje', lga=lga2)
+        cls.pu = PollingUnit.objects.create(name='Barade School', ward=ward, registered_voters=600)
+        cls.pu_b = PollingUnit.objects.create(name='Barade Market', ward=ward, registered_voters=400)
+        cls.pu_w = PollingUnit.objects.create(name='Puje Market', ward=ward2, registered_voters=1000)
+        cls.apc = PoliticalParty.objects.create(name='All Progressives Congress', abbreviation='APC', color='#264b5e')
+        ElectionResult.objects.create(polling_unit=cls.pu, party=cls.apc, votes=250)
+
+    def test_turnout_is_shown_on_the_home_page_and_projector(self):
+        r = self.client.get('/')
+        self.assertContains(r, '2,000 registered voters')       # 600 + 400 + 1000
+        self.assertContains(r, '12.5%')                        # 250 / 2000
+        self.assertContains(r, '25.0% turnout')                # Jalingo: 250 / 1000
+        self.assertContains(r, '0.0% turnout')                 # Wukari: nothing counted yet
+        r = self.client.get('/present/')
+        self.assertContains(r, '2,000 registered voters')
+
+    def test_no_registered_voters_hides_turnout(self):
+        PollingUnit.objects.update(registered_voters=0)
+        r = self.client.get('/')
+        self.assertNotContains(r, 'registered voters')
+        self.assertNotContains(r, 'turnout')

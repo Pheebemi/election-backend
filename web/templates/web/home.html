@@ -83,6 +83,7 @@
 
         <p class="mt-6 text-sm font-semibold uppercase tracking-[0.2em] text-brand-200">Total votes counted</p>
         <p class="mt-1 text-6xl font-extrabold leading-none tabular-nums text-gold-400 sm:text-7xl xl:text-8xl">{{ board.grand_total|num }}</p>
+        {% if board.registered %}<p class="mt-2 text-sm text-brand-200"><span class="font-bold tabular-nums text-white">{{ board.turnout|floatformat:1 }}%</span> turnout · {{ board.registered|num }} registered voters</p>{% endif %}
 
         {% if board.leader %}
         <div class="mt-6 flex items-center gap-4 rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
@@ -145,7 +146,7 @@
           class="rounded-xl border border-l-4 border-slate-200 bg-white px-3 py-3 text-left transition hover:shadow-md aria-pressed:border-brand-500 aria-pressed:ring-2 aria-pressed:ring-brand-200 dark:border-white/10 dark:bg-white/5 dark:aria-pressed:ring-brand-700"
           {% if lga.winner %}style="border-left-color: {{ lga.winner.color }}"{% endif %} aria-pressed="false">
           <p class="text-sm font-bold leading-tight">{{ lga.name }}</p>
-          <p class="mt-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">{{ lga.total|num }} votes</p>
+          <p class="mt-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">{{ lga.total|num }} votes{% if lga.registered %} · {{ lga.turnout|floatformat:1 }}% turnout{% endif %}</p>
           {% if lga.winner %}<p class="mt-1 text-xs font-semibold" style="color: {{ lga.winner.color }}">{{ lga.winner.abbr }} leads</p>{% endif %}
         </button>
         {% endfor %}
@@ -153,7 +154,7 @@
       {% for lga in board.lgas %}
       <div id="lga-{{ forloop.counter }}" class="panel mt-4" hidden>
         <div class="mb-4 flex items-center justify-between gap-3">
-          <p class="font-bold">{{ lga.name }} <span class="font-medium text-slate-500 dark:text-slate-400">· {{ lga.total|num }} total votes</span></p>
+          <p class="font-bold">{{ lga.name }} <span class="font-medium text-slate-500 dark:text-slate-400">· {{ lga.total|num }} total votes{% if lga.registered %} · {{ lga.registered|num }} registered · {{ lga.turnout|floatformat:1 }}% turnout{% endif %}</span></p>
           <button type="button" data-close-group="lga" class="text-sm font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">✕ Close</button>
         </div>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
