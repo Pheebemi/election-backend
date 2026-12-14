@@ -445,7 +445,18 @@ def party_form_errors(request, party=None):
         errors.append('A party with that abbreviation already exists.')
     if len(abbr) > 20:
         errors.append('The abbreviation is too long (20 characters at most).')
-    return {'name': name, 'abbreviation': abbr, 'color': colour}, errors
+    if 'elections_shown' in request.POST:
+        chosen = set(request.POST.getlist('elections'))
+    elif party:      # a form without the boxes leaves the party's elections alone
+        chosen = set(party.elections.values_list('slug', flat=True))
+    else:            # a new party from such a form is tracked everywhere
+        chosen = set(Election.objects.values_list('slug', flat=True))
+    elections = list(Election.objects.filter(slug__in=chosen))
+    for e in Election.objects.exclude(slug__in=chosen):
+        # An election must keep at least one party, or it would fall back to tracking everyone.
+        if party and not e.parties.exclude(pk=party.pk).exists():
+            errors.append(f'{e.name} must keep at least one party.')
+    return {'name': name, 'abbreviation': abbr, 'color': colour, 'elections': elections}, errors
 
 
 @admin_required
@@ -474,13 +485,15 @@ def parties(request):
         if not errors:
             party = party or PoliticalParty()
             for key, value in values.items():
-                setattr(party, key, value)
+                if key != 'elections':
+                    setattr(party, key, value)
             if logo_bytes:
                 party.logo_data, party.logo_type = logo_bytes
                 party.logo = None
             if request.POST.get('remove_logo'):
                 party.logo_data, party.logo_type, party.logo = None, '', None
             party.save()
+            party.elections.set(values['elections'])
             messages.success(request, f'{"Updated" if action == "update" else "Added"} {party.abbreviation}.')
             return redirect('web:parties')
         form = values
@@ -490,5 +503,12 @@ def parties(request):
     rows = []
     for party in PoliticalParty.objects.all():
         n = ElectionResult.objects.filter(party=party).count() + WardResult.objects.filter(party=party).count()
-        rows.append({'party': party, 'logo': party.logo_url, 'results': n})
-    return dash(request, 'web/dash/parties.html', 'Parties', 'web:parties', rows=rows, errors=errors, form=form)
+        rows.append({'party': party, 'logo': party.logo_url, 'results': n,
+                     'in': set(party.elections.values_list('slug', flat=True))})
+    elections = list(Election.objects.all())
+    if 'elections' in form:     # a failed "add": keep the boxes the admin ticked
+        form['chosen'] = {e.slug for e in form['elections']}
+    else:
+        form['chosen'] = {e.slug for e in elections}
+    return dash(request, 'web/dash/parties.html', 'Parties', 'web:parties', rows=rows, errors=errors, form=form,
+                elections=elections)

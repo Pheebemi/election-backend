@@ -473,3 +473,42 @@ class ElectionPartiesTests(TestCase):
         self.pres.parties.set(PoliticalParty.objects.filter(abbreviation='APC'))   # an admin's later choice
         Command().set_election_parties()
         self.assertEqual(list(self.pres.parties.values_list('abbreviation', flat=True)), ['APC'])
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class PartyElectionsPageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_user('chief2', password='pw-123456!', role=User.ADMIN)
+        cls.apc = PoliticalParty.objects.create(name='All Progressives Congress', abbreviation='APC', color='#3ba3e8')
+        cls.lp = PoliticalParty.objects.create(name='Labour Party', abbreviation='LP', color='#ff0000')
+        cls.gov = Election.objects.get(slug='governorship')
+        cls.pres = Election.objects.get(slug='presidential')
+        cls.gov.parties.set([cls.apc, cls.lp])
+        cls.pres.parties.set([cls.apc])
+
+    def test_add_party_to_chosen_elections(self):
+        self.client.force_login(self.admin)
+        self.client.post('/dashboard/parties/', {'action': 'create', 'name': 'NDC', 'abbreviation': 'ndc',
+                                                 'color': '#7c3aed', 'elections_shown': '1', 'elections': ['presidential']})
+        ndc = PoliticalParty.objects.get(abbreviation='NDC')
+        self.assertEqual(list(ndc.elections.values_list('slug', flat=True)), ['presidential'])
+
+    def test_update_moves_party_between_elections(self):
+        self.client.force_login(self.admin)
+        self.client.post('/dashboard/parties/', {'action': 'update', 'party': self.lp.id, 'name': 'Labour Party',
+                                                 'abbreviation': 'LP', 'color': '#ff0000',
+                                                 'elections_shown': '1', 'elections': ['governorship', 'presidential']})
+        self.assertEqual(set(self.lp.elections.values_list('slug', flat=True)), {'governorship', 'presidential'})
+
+    def test_an_election_cannot_lose_its_last_party(self):
+        self.client.force_login(self.admin)
+        self.client.post('/dashboard/parties/', {'action': 'update', 'party': self.apc.id, 'name': 'All Progressives Congress',
+                                                 'abbreviation': 'APC', 'color': '#3ba3e8', 'elections_shown': '1', 'elections': ['governorship']})
+        self.assertIn(self.pres, self.apc.elections.all())     # unchanged: Presidential would have been left empty
+
+    def test_page_shows_the_election_boxes(self):
+        self.client.force_login(self.admin)
+        r = self.client.get('/dashboard/parties/')
+        self.assertContains(r, 'Tracked in')
+        self.assertContains(r, 'value="presidential"')
