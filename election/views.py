@@ -431,6 +431,10 @@ class PoliticalPartyViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = PoliticalPartySerializer
     permission_classes = [permissions.AllowAny]  # Public access for landing page
 
+    def get_queryset(self):
+        # Only the parties tracked in the chosen election (?election= / X-Election).
+        return request_election(self.request).party_list()
+
 
 class ElectionResultViewSet(viewsets.ModelViewSet):
     """ViewSet for Election Results"""
@@ -507,7 +511,7 @@ class ElectionResultViewSet(viewsets.ModelViewSet):
                 continue
             
             try:
-                party = PoliticalParty.objects.get(id=party_id)
+                party = request_election(request).party_list().get(id=party_id)
             except PoliticalParty.DoesNotExist:
                 continue
             
@@ -552,7 +556,7 @@ class ElectionResultViewSet(viewsets.ModelViewSet):
 
         summary_data = []
         for lga in LocalGovernmentArea.objects.filter(dataset=dataset).prefetch_related('wards').all():
-            for party in PoliticalParty.objects.all():
+            for party in election.party_list():
                 total = sum(
                     ward_overrides.get((w.id, party.id), pu_totals.get((w.id, party.id), 0))
                     for w in lga.wards.all()
@@ -592,7 +596,7 @@ class ElectionResultViewSet(viewsets.ModelViewSet):
         if ward_id:
             wards = wards.filter(id=ward_id)
         wards = wards.select_related('lga').order_by('lga__name', 'name')
-        parties = list(PoliticalParty.objects.all().order_by('name'))
+        parties = list(election.party_list().order_by('name'))
 
         votes = {}
         last = {}
@@ -645,7 +649,7 @@ class ElectionResultViewSet(viewsets.ModelViewSet):
             return Response({'error': 'LGA not found'}, status=status.HTTP_404_NOT_FOUND)
 
         election = request_election(request)
-        parties = list(PoliticalParty.objects.all())
+        parties = list(election.party_list())
         wards = list(lga.wards.order_by('name'))
         overrides = {(w, p): v for w, p, v in WardResult.objects.filter(election=election, ward__lga=lga)
                      .values_list('ward_id', 'party_id', 'votes')}
@@ -689,7 +693,7 @@ class ElectionResultViewSet(viewsets.ModelViewSet):
         dataset = request_dataset(request)
         election = request_election(request)
         lgas = LocalGovernmentArea.objects.filter(dataset=dataset)
-        parties = PoliticalParty.objects.all()
+        parties = election.party_list()
 
         # Bulk fetch to avoid N+1 queries
         ward_overrides = {
@@ -793,7 +797,7 @@ class WardResultViewSet(viewsets.ModelViewSet):
             if not party_id:
                 continue
             try:
-                party = PoliticalParty.objects.get(id=party_id)
+                party = request_election(request).party_list().get(id=party_id)
             except PoliticalParty.DoesNotExist:
                 continue
 

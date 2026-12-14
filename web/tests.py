@@ -415,3 +415,61 @@ class LoginLockoutTests(TestCase):
             self.client.post('/api/auth/login/', {'username': 'lock_clerk', 'password': 'x'}, content_type='application/json')
         r = self.client.post('/api/auth/login/', {'username': 'lock_clerk', 'password': 'Right-pass-123!'}, content_type='application/json')
         self.assertEqual(r.status_code, 400)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class ElectionPartiesTests(TestCase):
+    """Governorship tracks APC/PDP/NDC/ADC; Presidential tracks APC/NDC/ADC (SDP is dropped)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        lga = LocalGovernmentArea.objects.create(name='Jalingo', code='07')
+        ward = Ward.objects.create(name='Barade', lga=lga)
+        cls.pu = PollingUnit.objects.create(name='Barade School', ward=ward, registered_voters=500)
+        mk = lambda a, n, c: PoliticalParty.objects.create(name=n, abbreviation=a, color=c)
+        cls.p = {a: mk(a, n, c) for a, n, c in [
+            ('APC', 'All Progressives Congress', '#3ba3e8'), ('PDP', 'Peoples Democratic Party', '#f23d0e'),
+            ('NDC', 'NDC', '#7c3aed'), ('ADC', 'African Democratic Congress', '#489a11'),
+            ('SDP', 'Social Democratic Party', '#bee6b0')]}
+        cls.gov = Election.objects.get(slug='governorship')
+        cls.pres = Election.objects.get(slug='presidential')
+        cls.gov.parties.set([cls.p[a] for a in ('APC', 'PDP', 'NDC', 'ADC')])
+        cls.pres.parties.set([cls.p[a] for a in ('APC', 'NDC', 'ADC')])
+        cls.clerk = User.objects.create_user('pclerk', password='pw-123456!')
+        cls.clerk.assigned_lgas.add(lga)
+
+    def test_entry_form_shows_only_that_elections_parties(self):
+        self.client.force_login(self.clerk)
+        url = f'/dashboard/?pu={self.pu.id}&ward={self.pu.ward_id}&lga={self.pu.ward.lga_id}'
+        gov = self.client.get(url + '&election=governorship').content.decode()
+        pres = self.client.get(url + '&election=presidential').content.decode()
+        for a in ('APC', 'PDP', 'NDC', 'ADC'):
+            self.assertIn(f'name="party_{self.p[a].id}"', gov)
+        self.assertNotIn(f'name="party_{self.p["SDP"].id}"', gov)
+        self.assertNotIn(f'name="party_{self.p["PDP"].id}"', pres)
+        self.assertNotIn(f'name="party_{self.p["SDP"].id}"', pres)
+        self.assertIn(f'name="party_{self.p["NDC"].id}"', pres)
+
+    def test_public_party_list_follows_the_election(self):
+        def abbrs(election):
+            r = self.client.get(f'/api/parties/?election={election}')
+            data = r.json()
+            return {x['abbreviation'] for x in (data['results'] if isinstance(data, dict) else data)}
+        self.assertEqual(abbrs('governorship'), {'APC', 'PDP', 'NDC', 'ADC'})
+        self.assertEqual(abbrs('presidential'), {'APC', 'NDC', 'ADC'})
+
+    def test_election_with_no_parties_chosen_tracks_everyone(self):
+        self.pres.parties.clear()
+        self.assertEqual(self.pres.party_list().count(), 5)
+
+    def test_setup_portal_adds_ndc_and_assigns_parties_once(self):
+        from election.management.commands.setup_portal import Command
+        PoliticalParty.objects.filter(abbreviation='NDC').delete()
+        self.gov.parties.clear(); self.pres.parties.clear()
+        Command().set_election_parties()
+        self.assertTrue(PoliticalParty.objects.filter(abbreviation='NDC').exists())
+        self.assertEqual(set(self.gov.parties.values_list('abbreviation', flat=True)), {'APC', 'PDP', 'NDC', 'ADC'})
+        self.assertEqual(set(self.pres.parties.values_list('abbreviation', flat=True)), {'APC', 'NDC', 'ADC'})
+        self.pres.parties.set(PoliticalParty.objects.filter(abbreviation='APC'))   # an admin's later choice
+        Command().set_election_parties()
+        self.assertEqual(list(self.pres.parties.values_list('abbreviation', flat=True)), ['APC'])

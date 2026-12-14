@@ -79,6 +79,7 @@ class RecordsWhoChangedMixin:
 @admin.register(Election)
 class ElectionAdmin(admin.ModelAdmin):
     list_display = ['name', 'slug', 'order']
+    filter_horizontal = ['parties']
 
 
 @admin.register(ResultChange)

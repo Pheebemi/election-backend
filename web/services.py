@@ -87,11 +87,12 @@ def clerks(request):
 # Shaping chart data for templates
 # ---------------------------------------------------------------------------
 
-def parties_config():
-    """Every party, in the API's order, with colour and logo."""
+def parties_config(election=None):
+    """The parties tracked in this election, in the API's order, with colour and logo."""
+    parties = election.party_list() if election else PoliticalParty.objects.all()
     return [
         {'abbr': p.abbreviation, 'name': p.name, 'color': p.color or '#64748b', 'logo': p.logo_url}
-        for p in PoliticalParty.objects.all()
+        for p in parties
     ]
 
 
@@ -103,7 +104,7 @@ def percent(part, whole):
 def results_board(request):
     """Everything the live results page and projector need."""
     chart = chart_data(request)
-    parties = parties_config()
+    parties = parties_config(getattr(request, 'election', None))
     by_abbr = {p['abbr']: p for p in parties}
     st = stats(request)
 

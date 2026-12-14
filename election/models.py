@@ -125,12 +125,20 @@ class Election(models.Model):
     slug = models.SlugField(max_length=30, unique=True)
     name = models.CharField(max_length=60)
     order = models.PositiveSmallIntegerField(default=0)
+    parties = models.ManyToManyField(
+        'PoliticalParty', blank=True, related_name='elections',
+        help_text='The parties tracked in this election. Leave empty to track every party.')
 
     class Meta:
         ordering = ['order', 'id']
 
     def __str__(self):
         return self.name
+
+    def party_list(self):
+        """The parties tracked in this election (every party when none are chosen)."""
+        chosen = self.parties.all()
+        return chosen if chosen.exists() else PoliticalParty.objects.all()
 
 
 def default_election():

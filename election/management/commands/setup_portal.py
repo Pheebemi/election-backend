@@ -14,7 +14,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from election.models import LocalGovernmentArea, PoliticalParty, PollingUnit, Ward
+from election.models import Election, LocalGovernmentArea, PoliticalParty, PollingUnit, Ward
 
 ROOT = Path(settings.BASE_DIR)
 DATASET = 'main'
@@ -27,6 +27,22 @@ def norm(s):
 
 class Command(BaseCommand):
     help = 'Add the parties and the Taraba LGAs, wards and polling units if they are missing.'
+
+    # Parties tracked in each election. NDC replaces SDP. Applied only while an election
+    # has no parties chosen yet, so later changes made in the admin are never overwritten.
+    ELECTION_PARTIES = {
+        'governorship': ['APC', 'PDP', 'NDC', 'ADC'],
+        'presidential': ['APC', 'NDC', 'ADC'],
+    }
+
+    def set_election_parties(self):
+        PoliticalParty.objects.get_or_create(
+            abbreviation='NDC', defaults={'name': 'NDC', 'color': '#7c3aed'})
+        for slug, abbrs in self.ELECTION_PARTIES.items():
+            election = Election.objects.filter(slug=slug).first()
+            if election and not election.parties.exists():
+                election.parties.set(PoliticalParty.objects.filter(abbreviation__in=abbrs))
+                self.stdout.write(f'  {slug}: {", ".join(abbrs)}')
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -42,6 +58,8 @@ class Command(BaseCommand):
             )
             if created:
                 self.stdout.write(f"  + party {f['abbreviation']}")
+
+        self.set_election_parties()
 
         if Ward.objects.filter(dataset=DATASET).exists():
             self.stdout.write('Polling-unit structure already present - left as is.')

@@ -176,7 +176,7 @@ def entry(request):
     ward = pick(wards, data.get('ward'))
     units = list(services.polling_units(ward, election)) if ward else []
     pu = next((u for u in units if str(u.id) == str(data.get('pu'))), units[0] if units else None)
-    parties = list(PoliticalParty.objects.all())
+    parties = list(election.party_list())
 
     if request.method == 'POST':
         target = ward if override else pu
