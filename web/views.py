@@ -27,6 +27,8 @@ from election.models import (
     default_election,
 )
 from election.views import visible_lga_ids
+from election import blobstore
+from election.models import WardSheet
 
 from . import charts, exports, services
 from .services import DATASET, percent
@@ -35,6 +37,7 @@ NAV = [
     ('web:entry', 'Enter results', 'pen-square', False),
     ('web:progress', 'Progress', 'clipboard-list', False),
     ('web:reports', 'Reports', 'file-spreadsheet', False),
+    ('web:sheets', 'EC8B sheets', 'file-text', True),
     ('web:overvoting', 'Over-voting check', 'shield-check', True),
     ('web:history', 'Change history', 'history', True),
     ('web:clerks', 'Clerks', 'users', True),
@@ -164,6 +167,37 @@ def print_lga(request):
 # Dashboard
 # ---------------------------------------------------------------------------
 
+def _entry_redirect(election, lga, ward, pu, override):
+    query = {'lga': lga.id if lga else '', 'ward': ward.id if ward else '', 'pu': pu.id if pu else '',
+             'election': election.slug}
+    if override:
+        query['mode'] = 'ward'
+    return redirect(f"{reverse('web:entry')}?{urlencode(query)}")
+
+
+def _save_sheet(request, election, ward):
+    """Store the EC8B photo for ``ward`` (replacing an earlier one)."""
+    photo = request.FILES.get('sheet')
+    if ward is None:
+        messages.error(request, 'Please select a ward first.')
+    elif photo is None:
+        messages.error(request, 'Please choose a photo first.')
+    else:
+        try:
+            data = blobstore.prepare_photo(photo)
+            url, pathname = blobstore.store(f'ec8b/{election.slug}/ward-{ward.id}.jpg', data)
+        except blobstore.SheetError as exc:
+            messages.error(request, str(exc))
+        else:
+            old = WardSheet.objects.filter(election=election, ward=ward).first()
+            WardSheet.objects.update_or_create(
+                election=election, ward=ward,
+                defaults={'url': url, 'pathname': pathname, 'size': len(data), 'uploaded_by': request.user})
+            if old and old.url != url:
+                blobstore.remove(old.url)
+            messages.success(request, f'EC8B photo saved for {ward.name} ward.')
+
+
 @login_required
 @require_http_methods(['GET', 'POST'])
 def entry(request):
@@ -177,6 +211,10 @@ def entry(request):
     units = list(services.polling_units(ward, election)) if ward else []
     pu = next((u for u in units if str(u.id) == str(data.get('pu'))), units[0] if units else None)
     parties = list(election.party_list())
+
+    if request.method == 'POST' and request.POST.get('action') == 'upload_sheet':
+        _save_sheet(request, election, ward if override else None)
+        return _entry_redirect(election, lga, ward, pu, override)
 
     if request.method == 'POST':
         target = ward if override else pu
@@ -206,11 +244,7 @@ def entry(request):
                     messages.warning(
                         request, f'Check these numbers: {sum(votes.values()):,} votes is more than the '
                                  f'{registered:,} registered voters here. Please confirm they are correct.')
-        query = {'lga': lga.id if lga else '', 'ward': ward.id if ward else '', 'pu': pu.id if pu else '',
-                 'election': election.slug}
-        if override:
-            query['mode'] = 'ward'
-        return redirect(f"{reverse('web:entry')}?{urlencode(query)}")
+        return _entry_redirect(election, lga, ward, pu, override)
 
     if override and ward:
         existing = dict(WardResult.objects.filter(election=election, ward=ward).values_list('party_id', 'votes'))
@@ -229,6 +263,8 @@ def entry(request):
                 existing=existing, existing_total=sum(existing.values()),
                 registered=registered, over_voted=bool(registered and sum(existing.values()) > registered),
                 can_save=bool(ward if override else pu),
+                sheet=(WardSheet.objects.filter(election=election, ward=ward).select_related('uploaded_by').first()
+                       if override and ward else None),
                 units_reported=reported, units_pct=round(reported / len(units) * 100) if units else 0)
 
 
@@ -337,6 +373,45 @@ def overvoting(request):
     return dash(request, 'web/dash/overvoting.html', 'Over-voting check', 'web:overvoting',
                 sections=sections, total_flags=sum(s['count'] for s in sections),
                 has_register=PollingUnit.objects.filter(dataset=DATASET, registered_voters__gt=0).exists())
+
+
+@login_required
+@never_cache
+def sheet_file(request, slug, ward_id):
+    """An EC8B photo, only for admins and the clerks assigned to that ward's LGA."""
+    ward = get_object_or_404(Ward, pk=ward_id)
+    if not user_lgas(request.user).filter(id=ward.lga_id).exists():
+        raise Http404
+    sheet = get_object_or_404(WardSheet, election__slug=slug, ward=ward)
+    try:
+        data = blobstore.fetch(sheet.url)
+    except blobstore.SheetError:
+        return HttpResponse('The photo could not be loaded. Please try again.', status=502)
+    response = HttpResponse(data, content_type='image/jpeg')
+    response['Content-Disposition'] = f'inline; filename="ec8b-{slug}-{ward.id}.jpg"'
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@admin_required
+def sheets(request):
+    """Which wards have an EC8B photo for the chosen election."""
+    election = current_election(request, remember=True)
+    lgas = LocalGovernmentArea.objects.filter(dataset=DATASET).order_by('name')
+    lga = lgas.filter(id=request.GET.get('lga')).first() if (request.GET.get('lga') or '').isdigit() else None
+    wards = Ward.objects.filter(lga__dataset=DATASET).select_related('lga').order_by('lga__name', 'name')
+    if lga:
+        wards = wards.filter(lga=lga)
+    found = {s.ward_id: s for s in WardSheet.objects.filter(election=election).select_related('uploaded_by')}
+    rows = [{'ward': w, 'sheet': found.get(w.id)} for w in wards]
+    uploaded = sum(1 for r in rows if r['sheet'])
+    missing_only = request.GET.get('show') == 'missing'
+    if missing_only:
+        rows = [r for r in rows if not r['sheet']]
+    return dash(request, 'web/dash/sheets.html', 'EC8B sheets', 'web:sheets', rows=rows, lgas=lgas, lga=lga,
+                uploaded=uploaded, total=uploaded + (len(rows) if missing_only else len(rows) - uploaded),
+                missing_only=missing_only)
 
 
 @admin_required

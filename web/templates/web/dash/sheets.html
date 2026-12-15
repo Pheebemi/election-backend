@@ -1,0 +1,50 @@
+{% extends "web/dash/base.html" %}
+{% load portal %}
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-semibold text-brand-700 dark:text-brand-300">Ward collation forms</p>
+      <h2 class="mt-1 text-2xl font-bold tracking-tight">EC8B sheets · {{ election.name }}</h2>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">One photo of the signed EC8B form for each ward. Clerks upload it on <a class="font-semibold text-brand-700 underline dark:text-brand-300" href="{% url 'web:entry' %}?mode=ward&election={{ election.slug }}">Enter results → Ward Override</a>.</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-white px-5 py-3 text-right dark:border-white/10 dark:bg-white/5">
+      <p class="text-3xl font-extrabold tabular-nums text-brand-700 dark:text-brand-300">{{ uploaded }}<span class="text-lg font-semibold text-slate-400"> / {{ total }}</span></p>
+      <p class="text-xs text-slate-500 dark:text-slate-400">wards with a photo</p>
+    </div>
+  </div>
+
+  <form method="get" class="flex flex-wrap items-center gap-3 text-sm">
+    <input type="hidden" name="election" value="{{ election.slug }}">
+    <select name="lga" class="field" style="width:auto" onchange="this.form.submit()">
+      <option value="">All LGAs</option>
+      {% for l in lgas %}<option value="{{ l.id }}" {% if lga and l.id == lga.id %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
+    </select>
+    <label class="inline-flex items-center gap-2"><input type="checkbox" name="show" value="missing" class="size-4" {% if missing_only %}checked{% endif %} onchange="this.form.submit()"> Show only wards with no photo</label>
+  </form>
+
+  <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[600px] text-sm">
+        <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+          <tr><th class="px-4 py-3 font-semibold">Ward</th><th class="px-4 py-3 font-semibold">Photo</th><th class="px-4 py-3 font-semibold">Uploaded by</th><th class="px-4 py-3"></th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-white/5">
+          {% for r in rows %}
+          <tr class="hover:bg-slate-50/60 dark:hover:bg-white/5">
+            <td class="px-4 py-2.5"><span class="font-medium">{{ r.ward.name }}</span><span class="block text-xs text-slate-400">{{ r.ward.lga.name }}</span></td>
+            <td class="px-4 py-2.5">{% if r.sheet %}<span class="font-semibold text-brand-700 dark:text-brand-300">✓ Uploaded</span>{% else %}<span class="font-semibold text-amber-700 dark:text-amber-300">Missing</span>{% endif %}</td>
+            <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">{% if r.sheet %}{{ r.sheet.uploaded_by.username|default:"—" }} · {{ r.sheet.uploaded_at|date:"j M, g:i a" }}{% else %}—{% endif %}</td>
+            <td class="px-4 py-2.5 text-right whitespace-nowrap">
+              {% if r.sheet %}<a class="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300" target="_blank" rel="noopener" href="{% url 'web:sheet_file' election.slug r.ward.id %}">Open photo &rarr;</a>{% else %}<a class="text-xs font-semibold text-slate-500 hover:underline" href="{% url 'web:entry' %}?lga={{ r.ward.lga_id }}&ward={{ r.ward.id }}&mode=ward&election={{ election.slug }}">Upload &rarr;</a>{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="px-4 py-8 text-center text-slate-500">{% if missing_only %}Every ward has a photo.{% else %}No wards found.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

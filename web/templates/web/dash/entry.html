@@ -92,6 +92,32 @@
         {% if override %}
         <div class="mb-3 rounded-lg border border-amber-500/40 bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">Ward override active — these values replace all polling unit sums for this ward in charts and reports.</div>
         {% endif %}
+        {% if override and ward %}
+        <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-white/10 dark:bg-white/5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-300">EC8B form photo</p>
+              {% if sheet %}
+              <p class="font-semibold text-brand-700 dark:text-brand-300">Uploaded{% if sheet.uploaded_by %} by {{ sheet.uploaded_by.username }}{% endif %} · {{ sheet.uploaded_at|date:"j M, g:i a" }}</p>
+              {% else %}
+              <p class="font-semibold text-amber-700 dark:text-amber-300">No photo yet</p>
+              {% endif %}
+            </div>
+            {% if sheet %}<a href="{% url 'web:sheet_file' election.slug ward.id %}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">View photo</a>{% endif %}
+          </div>
+          <form method="post" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-2" data-sheet-form>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="upload_sheet">
+            <input type="hidden" name="election" value="{{ election.slug }}">
+            <input type="hidden" name="mode" value="ward">
+            <input type="hidden" name="lga" value="{{ lga.id }}">
+            <input type="hidden" name="ward" value="{{ ward.id }}">
+            <input type="file" name="sheet" accept="image/*" required class="min-w-0 flex-1 text-xs">
+            <button type="submit" class="btn btn-sm bg-brand-700 text-white hover:bg-brand-800">{% if sheet %}Replace photo{% else %}Upload photo{% endif %}</button>
+          </form>
+          <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Photograph the whole signed EC8B form, flat and in good light. It is shrunk on your phone before it is sent.</p>
+        </div>
+        {% endif %}
         {% if can_save %}
         <div class="mb-4 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
           <div>

@@ -331,3 +331,21 @@ class LoginFailure(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+
+class WardSheet(models.Model):
+    """The photo of a ward's EC8B collation form, one per ward per election.
+
+    The picture itself lives in Vercel Blob; ``url`` is never shown to browsers. The portal
+    serves it only to admins and to clerks assigned to the ward's LGA."""
+    election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name='sheets')
+    ward = models.ForeignKey(Ward, on_delete=models.CASCADE, related_name='sheets')
+    url = models.URLField(max_length=600)
+    pathname = models.CharField(max_length=300)
+    size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='uploaded_sheets')
+    uploaded_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('election', 'ward')]
+        ordering = ['ward__lga__name', 'ward__name']

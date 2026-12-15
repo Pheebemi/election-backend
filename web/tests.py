@@ -512,3 +512,123 @@ class PartyElectionsPageTests(TestCase):
         r = self.client.get('/dashboard/parties/')
         self.assertContains(r, 'Tracked in')
         self.assertContains(r, 'value="presidential"')
+
+
+def _jpeg(size=(900, 1200), color=(200, 30, 30)):
+    import io
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new('RGB', size, color).save(out, 'JPEG')
+    out.seek(0)
+    out.name = 'form.jpg'
+    return out
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class WardSheetTests(TestCase):
+    """EC8B ward-form photos: uploaded in Ward Override mode, stored in Blob, served only to those allowed."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.jal = LocalGovernmentArea.objects.create(name='Jalingo', code='07')
+        cls.wuk = LocalGovernmentArea.objects.create(name='Wukari', code='16')
+        cls.ward = Ward.objects.create(name='Barade', lga=cls.jal)
+        cls.ward_w = Ward.objects.create(name='Puje', lga=cls.wuk)
+        cls.admin = User.objects.create_user('ad', password='pw-123456!', role=User.ADMIN)
+        cls.clerk = User.objects.create_user('ck', password='pw-123456!')
+        cls.clerk.assigned_lgas.add(cls.jal)
+        cls.other = User.objects.create_user('ck2', password='pw-123456!')
+        cls.other.assigned_lgas.add(cls.wuk)
+        cls.gov = Election.objects.get(slug='governorship')
+
+    def setUp(self):
+        from unittest import mock
+        self.store = mock.patch('election.blobstore.store', side_effect=lambda p, d: (f'https://x.public.blob.vercel-storage.com/{p}-abc', p + '-abc'))
+        self.fetch = mock.patch('election.blobstore.fetch', return_value=b'JPEGBYTES')
+        self.remove = mock.patch('election.blobstore.remove')
+        self.m_store, self.m_fetch, self.m_remove = self.store.start(), self.fetch.start(), self.remove.start()
+        self.addCleanup(mock.patch.stopall)
+
+    def upload(self, user, ward, **kw):
+        self.client.force_login(user)
+        data = {'action': 'upload_sheet', 'mode': 'ward', 'lga': ward.lga_id, 'ward': ward.id,
+                'election': 'governorship', 'sheet': kw.get('photo') or _jpeg()}
+        return self.client.post('/dashboard/', data)
+
+    def test_clerk_uploads_a_photo_for_their_ward(self):
+        r = self.upload(self.clerk, self.ward)
+        self.assertEqual(r.status_code, 302)
+        from election.models import WardSheet
+        s = WardSheet.objects.get(election=self.gov, ward=self.ward)
+        self.assertEqual(s.uploaded_by, self.clerk)
+        self.assertIn('ec8b/governorship/ward-', self.m_store.call_args[0][0])
+        self.assertGreater(s.size, 0)
+
+    def test_uploading_again_replaces_and_deletes_the_old_blob(self):
+        self.upload(self.clerk, self.ward)
+        self.m_store.side_effect = lambda p, d: ('https://x.public.blob.vercel-storage.com/new', p + '-new')
+        self.upload(self.clerk, self.ward)
+        from election.models import WardSheet
+        self.assertEqual(WardSheet.objects.filter(ward=self.ward).count(), 1)
+        self.m_remove.assert_called_once()
+
+    def test_not_a_picture_is_refused(self):
+        import io
+        bad = io.BytesIO(b'not an image'); bad.name = 'x.jpg'
+        self.upload(self.clerk, self.ward, photo=bad)
+        from election.models import WardSheet
+        self.assertFalse(WardSheet.objects.exists())
+
+    def test_clerk_cannot_upload_for_another_lga(self):
+        self.client.force_login(self.clerk)
+        self.client.post('/dashboard/', {'action': 'upload_sheet', 'mode': 'ward', 'lga': self.wuk.id,
+                                         'ward': self.ward_w.id, 'election': 'governorship', 'sheet': _jpeg()})
+        from election.models import WardSheet
+        self.assertFalse(WardSheet.objects.filter(ward=self.ward_w).exists())
+
+    def test_photo_is_served_only_to_admin_and_assigned_clerk(self):
+        self.upload(self.clerk, self.ward)
+        url = f'/sheet/governorship/{self.ward.id}/'
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)               # not signed in -> login
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)               # clerk of another LGA
+        self.client.force_login(self.clerk)
+        r = self.client.get(url)
+        self.assertEqual((r.status_code, r['Content-Type']), (200, 'image/jpeg'))
+        self.assertIn('no-store', r['Cache-Control'])
+        self.assertEqual(r.content, b'JPEGBYTES')
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_blob_address_never_appears_on_pages(self):
+        self.upload(self.clerk, self.ward)
+        r = self.client.get(f'/dashboard/?mode=ward&lga={self.jal.id}&ward={self.ward.id}&election=governorship')
+        self.assertContains(r, 'Uploaded')
+        self.assertNotContains(r, 'blob.vercel-storage.com')
+        self.client.force_login(self.admin)
+        r = self.client.get('/dashboard/sheets/')
+        self.assertNotContains(r, 'blob.vercel-storage.com')
+
+    def test_admin_list_shows_uploaded_and_missing(self):
+        self.upload(self.clerk, self.ward)
+        self.client.force_login(self.admin)
+        r = self.client.get('/dashboard/sheets/?election=governorship')
+        self.assertContains(r, '1<span class="text-lg font-semibold text-slate-400"> / 2')
+        self.assertContains(r, 'Missing')
+        r = self.client.get('/dashboard/sheets/?election=presidential')    # other election: nothing yet
+        self.assertContains(r, '0<span class="text-lg font-semibold text-slate-400"> / 2')
+        self.client.force_login(self.clerk)
+        self.assertNotEqual(self.client.get('/dashboard/sheets/').status_code, 200)
+
+    def test_storage_not_set_up_is_a_friendly_error(self):
+        from unittest import mock
+        import os
+        mock.patch.stopall()
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('BLOB_READ_WRITE_TOKEN', None)
+            self.client.force_login(self.clerk)
+            r = self.client.post('/dashboard/', {'action': 'upload_sheet', 'mode': 'ward', 'lga': self.jal.id,
+                                                 'ward': self.ward.id, 'election': 'governorship', 'sheet': _jpeg()},
+                                 follow=True)
+        self.assertContains(r, 'not set up')

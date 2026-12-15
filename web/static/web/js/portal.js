@@ -195,3 +195,33 @@
     if (b && !window.confirm(b.getAttribute('data-confirm'))) e.preventDefault();
   });
 })();
+
+/* EC8B photo upload: shrink the picture on the phone first, so it goes through on a weak network */
+(function () {
+  'use strict';
+  document.addEventListener('submit', function (e) {
+    var form = e.target.closest('form[data-sheet-form]');
+    if (!form || form.dataset.ready) return;
+    var input = form.querySelector('input[type=file]');
+    var file = input && input.files && input.files[0];
+    if (!file || !/^image\//.test(file.type) || !window.createImageBitmap || !window.DataTransfer) return;
+    e.preventDefault();
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; }
+    function send() { form.dataset.ready = '1'; form.submit(); }
+    createImageBitmap(file).then(function (bmp) {
+      var scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      c.toBlob(function (blob) {
+        if (blob && blob.size < file.size) {
+          var dt = new DataTransfer();
+          dt.items.add(new File([blob], 'ec8b.jpg', { type: 'image/jpeg' }));
+          input.files = dt.files;
+        }
+        send();
+      }, 'image/jpeg', 0.82);
+    }).catch(send);
+  });
+})();
