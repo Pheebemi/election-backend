@@ -130,6 +130,56 @@ def present(request):
     })
 
 
+WALL_SPLIT = (6, 6, 4)   # LGAs per screen in the situation room: 3 TVs
+
+
+def _wall_split(raw):
+    """``?split=6,6,4`` -> (6, 6, 4); anything odd falls back to the default."""
+    try:
+        sizes = tuple(int(n) for n in (raw or '').split(',') if n.strip())
+    except ValueError:
+        sizes = ()
+    return sizes if sizes and all(0 < n <= 9 for n in sizes) else WALL_SPLIT
+
+
+@never_cache
+def present_wall(request):
+    """Split projector: each TV opens ``?screen=N`` and shows its own group of
+    LGAs side by side, all at once (no slides). The plain projector stays as is."""
+    current_election(request)
+    board = services.results_board(request)
+    lgas = board['lgas']
+    sizes = list(_wall_split(request.GET.get('split')))
+    # Give any LGAs the split does not cover to the last screen.
+    if sum(sizes) < len(lgas):
+        sizes[-1] += len(lgas) - sum(sizes)
+    screens, start = [], 0
+    for n in sizes:
+        screens.append(lgas[start:start + n])
+        start += n
+    screens = [s for s in screens if s]
+    query = {'election': request.election.slug} if getattr(request, 'election', None) else {}
+    if request.GET.get('split'):
+        query['split'] = request.GET['split']
+    try:
+        number = int(request.GET.get('screen', ''))
+    except ValueError:
+        number = 0
+    if not 1 <= number <= len(screens):
+        return render(request, 'web/present_wall_pick.html', {
+            'screens': [{'number': i, 'lgas': s, 'url': f"?{urlencode({**query, 'screen': i})}"}
+                        for i, s in enumerate(screens, 1)],
+        })
+    tiles = screens[number - 1]
+    latest = services.latest(request, limit=20, lgas=[l['name'] for l in tiles])
+    cols = 3 if len(tiles) > 4 else 2 if len(tiles) > 1 else 1
+    return render(request, 'web/present_wall.html', {
+        'board': board, 'tiles': tiles, 'number': number, 'count': len(screens),
+        'cols': cols, 'rows': -(-len(tiles) // cols),
+        'latest': latest, 'ticker_seconds': max(30, len(latest) * 6),
+    })
+
+
 class LoginView(auth_views.LoginView):
     template_name = 'web/login.html'
     redirect_authenticated_user = True

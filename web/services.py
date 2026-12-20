@@ -55,8 +55,8 @@ def chart_data(request):
     return call(request, ElectionResultViewSet, 'chart_data')
 
 
-def latest(request, limit=20):
-    return call(request, PollingUnitViewSet, 'latest', limit=limit)
+def latest(request, limit=20, lgas=None):
+    return call(request, PollingUnitViewSet, 'latest', limit=limit, lgas='|'.join(lgas or []))
 
 
 def progress(request):

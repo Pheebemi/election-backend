@@ -1,0 +1,127 @@
+{% extends "web/base.html" %}
+{% load portal %}
+{% block title %}Screen {{ number }} · {{ election.name }} · Agbu Kefas 2027{% endblock %}
+{% block theme_toggle %}{% endblock %}
+{% block body %}
+<div class="relative flex h-screen flex-col overflow-hidden bg-brand-950 text-white" data-present data-wall>
+  {% include "web/includes/brand_stripe.html" with cls="h-[0.8vh]" %}
+
+  <header class="flex items-center justify-between gap-[2vw] px-[2vw] py-[1.4vh]" data-live="wall-head">
+    <div class="flex min-w-0 items-center gap-[1vw]">
+      {% include "web/includes/brand_mark.html" with cls="size-[5.5vh] text-[2vh]" %}
+      <div class="min-w-0 leading-tight">
+        <p class="text-[2.4vh] font-bold">Agbu Kefas 2027 · {{ election.name }}</p>
+        <p class="text-[1.7vh] text-brand-200">Situation Room · Screen {{ number }} of {{ count }}</p>
+      </div>
+    </div>
+    <div class="flex flex-none items-center gap-[1.2vw] text-[1.8vh]">
+      <span class="text-brand-200">State total <span class="text-[2.6vh] font-extrabold tabular-nums text-gold-400">{{ board.grand_total|num }}</span></span>
+      {% if board.leader %}<span class="rounded-full px-3 py-1 font-extrabold" style="background-color: {{ board.leader.color }}">{{ board.leader.abbr }} leads by {{ board.lead|num }}</span>{% endif %}
+      <span class="inline-flex items-center gap-2 font-semibold text-gold-300"><span class="size-[1.1vh] animate-pulse rounded-full bg-accent-500"></span>LIVE</span>
+      <span class="text-brand-200">updated {% now "H:i" %}</span>
+    </div>
+  </header>
+
+  <main class="grid min-h-0 flex-1 gap-[1.2vh] px-[1.2vw] pb-[1.2vh]" style="grid-template-columns: repeat({{ cols }}, minmax(0, 1fr)); grid-template-rows: repeat({{ rows }}, minmax(0, 1fr));" data-live="wall-tiles">
+    {% for lga in tiles %}
+    <section class="flex min-h-0 flex-col overflow-hidden rounded-[1.6vh] border-t-[0.7vh] bg-white/[0.06] px-[1.2vw] py-[1.4vh]" style="border-color: {% if lga.winner %}{{ lga.winner.color }}{% else %}rgba(255,255,255,.15){% endif %}">
+      <div class="flex items-start justify-between gap-3">
+        <h2 class="min-w-0 truncate {% if rows > 1 %}text-[3.6vh]{% else %}text-[5vh]{% endif %} font-extrabold leading-tight">{{ lga.name }}</h2>
+        {% if lga.winner %}<span class="flex-none rounded-full px-[0.8vw] py-[0.4vh] text-[1.9vh] font-extrabold" style="background-color: {{ lga.winner.color }}">{{ lga.winner.abbr }} leads</span>{% endif %}
+      </div>
+      <p class="text-[1.9vh] text-brand-200"><span class="text-[2.6vh] font-extrabold tabular-nums text-white">{{ lga.total|num }}</span> votes{% if lga.registered %} · {{ lga.turnout|floatformat:1 }}% turnout{% endif %}</p>
+      {% if lga.polling_units %}
+      <div class="mt-[0.8vh]">
+        <div class="flex justify-between text-[1.6vh] text-brand-200"><span>PUs reported</span><span class="tabular-nums">{{ lga.reported }} / {{ lga.polling_units }}</span></div>
+        <div class="mt-[0.4vh] h-[0.8vh] overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-gold-400" style="width: {{ lga.reported_pct }}%"></div></div>
+      </div>
+      {% endif %}
+      <ul class="mt-[1.2vh] flex min-h-0 flex-1 flex-col justify-evenly">
+        {% for v in lga.votes %}
+        <li class="flex items-center gap-[0.8vw]">
+          {% include "web/includes/party_badge.html" with party=v cls="size-[4.2vh]" %}
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-[2.3vh] font-extrabold {% if forloop.first and lga.total %}text-gold-300{% endif %}">{{ v.abbr }}</span>
+              <span class="text-[2.8vh] font-extrabold leading-none tabular-nums">{{ v.votes|num }}<span class="ml-2 text-[1.7vh] font-semibold text-brand-200">{{ v.pct|floatformat:1 }}%</span></span>
+            </div>
+            <div class="mt-[0.5vh] h-[1.1vh] overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full transition-all duration-1000" style="width: {{ v.bar|stringformat:'s' }}%; background-color: {{ v.color }}"></div></div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </main>
+
+  <footer class="flex h-[6vh] items-stretch border-t-2 border-gold-400 bg-brand-900">
+    <div class="flex flex-none items-center bg-gold-400 px-[1.5vw] text-[2vh] font-extrabold tracking-wider text-brand-950">LATEST</div>
+    <div class="relative min-w-0 flex-1 overflow-hidden" data-live="wall-ticker">
+      {% if latest %}
+      <div class="absolute inset-y-0 flex items-center whitespace-nowrap [animation:present-ticker_linear_infinite]" style="animation-duration: {{ ticker_seconds }}s">
+        {% for copy in "01" %}
+        <span class="flex items-center" {% if forloop.last %}aria-hidden="true"{% endif %}>
+          {% for r in latest %}
+          <span class="mx-[2vw] text-[2.1vh]"><span class="font-bold text-gold-300">{{ r.lga }}</span><span class="text-brand-300"> · </span>{{ r.ward }} ward<span class="text-brand-300"> · </span><span class="font-semibold">{{ r.polling_unit }}</span><span class="ml-2 text-brand-300">reported {{ r.at|ago }}</span></span>
+          {% endfor %}
+        </span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="flex h-full items-center px-[2vw] text-[2vh] text-brand-200">Waiting for polling units in these Local Governments to report…</p>
+      {% endif %}
+    </div>
+  </footer>
+
+  <button type="button" data-present-full class="absolute bottom-[8vh] right-[2vw] rounded-full bg-white/10 p-3 transition-opacity duration-500 hover:bg-white/20" aria-label="Full screen">{% include "web/includes/icon.html" with name="maximize" cls="size-5" %}</button>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+/* Split projector: one TV per link, its LGAs all on screen at once. The
+   numbers and ticker refresh every 30 s; nothing rotates. F = full screen. */
+(function () {
+  'use strict';
+  var DATA_MS = 30000;
+  var root = document.querySelector('[data-wall]');
+  var full = root.querySelector('[data-present-full]');
+  var hide = null;
+  function fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    else document.documentElement.requestFullscreen().catch(function () {});
+  }
+  function wake() {
+    full.style.opacity = '1'; full.style.pointerEvents = ''; root.style.cursor = '';
+    clearTimeout(hide);
+    hide = setTimeout(function () { full.style.opacity = '0'; full.style.pointerEvents = 'none'; root.style.cursor = 'none'; }, 3000);
+  }
+  full.addEventListener('click', fullscreen);
+  root.addEventListener('mousemove', wake);
+  window.addEventListener('keydown', function (e) { if (e.key === 'f' || e.key === 'F') fullscreen(); });
+
+  var busy = false;
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    var url = window.location.pathname + window.location.search;
+    url += (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();
+    fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        root.querySelectorAll('[data-live]').forEach(function (el) {
+          var fresh = doc.querySelector('[data-live="' + el.getAttribute('data-live') + '"]');
+          if (fresh) el.replaceWith(fresh);
+        });
+      })
+      .catch(function () { /* keep the last good numbers */ })
+      .then(function () { busy = false; });
+  }
+  setInterval(refresh, DATA_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
+  hide = setTimeout(wake, 1000);
+})();
+</script>
+{% endblock %}

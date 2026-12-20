@@ -632,3 +632,50 @@ class WardSheetTests(TestCase):
                                                  'ward': self.ward.id, 'election': 'governorship', 'sheet': _jpeg()},
                                  follow=True)
         self.assertContains(r, 'not set up')
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class SplitProjectorTests(TestCase):
+    """Three TVs: /present/wall/?screen=1|2|3 shows 6, 6 and 4 LGAs at once; /present/ is unchanged."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.names = [f'Lga {i:02d}' for i in range(1, 17)]
+        for i, n in enumerate(cls.names, 1):
+            lga = LocalGovernmentArea.objects.create(name=n, code=f'{i:02d}')
+            PollingUnit.objects.create(name=f'{n} school', ward=Ward.objects.create(name=f'{n} ward', lga=lga))
+        apc = PoliticalParty.objects.create(name='All Progressives Congress', abbreviation='APC', color='#264b5e')
+        ElectionResult.objects.create(polling_unit=PollingUnit.objects.get(name='Lga 14 school'), party=apc, votes=77)
+
+    def shown(self, r):
+        return [n for n in self.names if f'>{n}</h2>' in r.content.decode()]
+
+    def test_screens_split_6_6_4(self):
+        self.assertEqual(self.shown(self.client.get('/present/wall/?screen=1')), self.names[:6])
+        self.assertEqual(self.shown(self.client.get('/present/wall/?screen=2')), self.names[6:12])
+        r = self.client.get('/present/wall/?screen=3')
+        self.assertEqual(self.shown(r), self.names[12:])
+        self.assertContains(r, 'Screen 3 of 3')
+        self.assertContains(r, '77')
+
+    def test_custom_split_and_picker(self):
+        self.assertEqual(self.shown(self.client.get('/present/wall/?screen=2&split=8,8')), self.names[8:])
+        r = self.client.get('/present/wall/')
+        self.assertContains(r, 'Screen 3')
+        self.assertContains(r, 'screen=1')
+        r = self.client.get('/present/wall/?screen=9')       # out of range -> the picker, not an error
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Open one link on each TV')
+
+    def test_plain_projector_unchanged(self):
+        r = self.client.get('/present/')
+        self.assertContains(r, 'data-slide')
+        self.assertNotContains(r, 'Screen 1 of')
+
+    def test_ticker_only_shows_this_screens_lgas(self):
+        apc = PoliticalParty.objects.get(abbreviation='APC')
+        ElectionResult.objects.create(polling_unit=PollingUnit.objects.get(name='Lga 02 school'), party=apc, votes=5)
+        r = self.client.get('/present/wall/?screen=1')
+        self.assertContains(r, 'Lga 02 school')
+        self.assertNotContains(r, 'Lga 14 school')
+        self.assertContains(self.client.get('/present/wall/?screen=3'), 'Lga 14 school')

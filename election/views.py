@@ -329,15 +329,19 @@ class PollingUnitViewSet(viewsets.ReadOnlyModelViewSet):
         """Public feed of the most recently reported polling units, newest first.
 
         For the projector ticker: place names and time only, never who entered it.
-        ``?limit=`` (1..50, default 15)."""
+        ``?limit=`` (1..50, default 15); ``?lgas=A|B`` keeps only those LGAs."""
         dataset = request_dataset(request)
         election = request_election(request)
         try:
             limit = min(50, max(1, int(request.query_params.get('limit', 15))))
         except (TypeError, ValueError):
             limit = 15
+        results = ElectionResult.objects.filter(dataset=dataset, election=election)
+        lgas = [n for n in request.query_params.get('lgas', '').split('|') if n]   # split projector: one TV's LGAs
+        if lgas:
+            results = results.filter(polling_unit__ward__lga__name__in=lgas)
         rows = list(
-            ElectionResult.objects.filter(dataset=dataset, election=election)
+            results
             .values('polling_unit')
             .annotate(last=Max('updated_at'))
             .order_by('-last')[:limit]

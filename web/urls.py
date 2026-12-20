@@ -8,6 +8,7 @@ app_name = 'web'
 urlpatterns = [
     path('', views.home, name='home'),
     path('present/', views.present, name='present'),
+    path('present/wall/', views.present_wall, name='present_wall'),
     path('login/', views.LoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('print/lga/', views.print_lga, name='print_lga'),
