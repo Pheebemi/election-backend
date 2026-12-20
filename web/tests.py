@@ -665,6 +665,7 @@ class SplitProjectorTests(TestCase):
         self.assertContains(r, 'Screen 3')
         self.assertContains(r, 'election=governorship&amp;screen=1')
         self.assertContains(r, 'election=presidential&amp;screen=3')
+        self.assertContains(r, 'testserver/ptv3')
         r = self.client.get('/present/wall/?screen=9')       # out of range -> the picker, not an error
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Open one link on each TV')
@@ -681,3 +682,7 @@ class SplitProjectorTests(TestCase):
         self.assertContains(r, 'Lga 02 school')
         self.assertNotContains(r, 'Lga 14 school')
         self.assertContains(self.client.get('/present/wall/?screen=3'), 'Lga 14 school')
+
+    def test_short_tv_links(self):
+        self.assertRedirects(self.client.get('/tv2'), '/present/wall/?election=governorship&screen=2', fetch_redirect_response=False)
+        self.assertRedirects(self.client.get('/ptv3/'), '/present/wall/?election=presidential&screen=3', fetch_redirect_response=False)

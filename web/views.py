@@ -171,7 +171,9 @@ def present_wall(request):
         for e in Election.objects.order_by('pk'):
             q = {**query, 'election': e.slug}
             rows.append({'election': e, 'screens': [
-                {'number': i, 'lgas': s, 'url': f"?{urlencode({**q, 'screen': i})}"} for i, s in enumerate(screens, 1)]})
+                {'number': i, 'lgas': s, 'url': f"?{urlencode({**q, 'screen': i})}",
+                 'short': f"/{'p' if e.slug == 'presidential' else ''}tv{i}" if e.slug in ('governorship', 'presidential') else ''}
+                for i, s in enumerate(screens, 1)]})
         return render(request, 'web/present_wall_pick.html', {'rows': rows})
     tiles = screens[number - 1]
     latest = services.latest(request, limit=20, lgas=[l['name'] for l in tiles])
@@ -181,6 +183,11 @@ def present_wall(request):
         'cols': cols, 'rows': -(-len(tiles) // cols),
         'latest': latest, 'ticker_seconds': max(30, len(latest) * 6),
     })
+
+
+def tv_screen(request, number, election='governorship'):
+    """Short links for typing on a TV remote: /tv1../tv3 (Governorship), /ptv1../ptv3 (Presidential)."""
+    return redirect(f"{reverse('web:present_wall')}?{urlencode({'election': election, 'screen': number})}")
 
 
 class LoginView(auth_views.LoginView):
