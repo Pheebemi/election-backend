@@ -166,10 +166,13 @@ def present_wall(request):
     except ValueError:
         number = 0
     if not 1 <= number <= len(screens):
-        return render(request, 'web/present_wall_pick.html', {
-            'screens': [{'number': i, 'lgas': s, 'url': f"?{urlencode({**query, 'screen': i})}"}
-                        for i, s in enumerate(screens, 1)],
-        })
+        # One row of 3 links per election (Governorship, Presidential), same LGA groups.
+        rows = []
+        for e in Election.objects.order_by('pk'):
+            q = {**query, 'election': e.slug}
+            rows.append({'election': e, 'screens': [
+                {'number': i, 'lgas': s, 'url': f"?{urlencode({**q, 'screen': i})}"} for i, s in enumerate(screens, 1)]})
+        return render(request, 'web/present_wall_pick.html', {'rows': rows})
     tiles = screens[number - 1]
     latest = services.latest(request, limit=20, lgas=[l['name'] for l in tiles])
     cols = 3 if len(tiles) > 4 else 2 if len(tiles) > 1 else 1

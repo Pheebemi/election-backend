@@ -660,9 +660,11 @@ class SplitProjectorTests(TestCase):
 
     def test_custom_split_and_picker(self):
         self.assertEqual(self.shown(self.client.get('/present/wall/?screen=2&split=8,8')), self.names[8:])
+        Election.objects.get_or_create(slug='presidential', defaults={'name': 'Presidential'})
         r = self.client.get('/present/wall/')
         self.assertContains(r, 'Screen 3')
-        self.assertContains(r, 'screen=1')
+        self.assertContains(r, 'election=governorship&amp;screen=1')
+        self.assertContains(r, 'election=presidential&amp;screen=3')
         r = self.client.get('/present/wall/?screen=9')       # out of range -> the picker, not an error
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Open one link on each TV')
