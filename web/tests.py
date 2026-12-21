@@ -636,7 +636,7 @@ class WardSheetTests(TestCase):
 
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
 class SplitProjectorTests(TestCase):
-    """Three TVs: /present/wall/?screen=1|2|3 shows 6, 6 and 4 LGAs at once; /present/ is unchanged."""
+    """Four TVs: /present/wall/?screen=1..4 shows 4 LGAs each at once; /present/ is unchanged."""
 
     @classmethod
     def setUpTestData(cls):
@@ -650,12 +650,11 @@ class SplitProjectorTests(TestCase):
     def shown(self, r):
         return [n for n in self.names if f'>{n}</h2>' in r.content.decode()]
 
-    def test_screens_split_6_6_4(self):
-        self.assertEqual(self.shown(self.client.get('/present/wall/?screen=1')), self.names[:6])
-        self.assertEqual(self.shown(self.client.get('/present/wall/?screen=2')), self.names[6:12])
-        r = self.client.get('/present/wall/?screen=3')
-        self.assertEqual(self.shown(r), self.names[12:])
-        self.assertContains(r, 'Screen 3 of 3')
+    def test_screens_split_4_4_4_4(self):
+        for n in range(4):
+            self.assertEqual(self.shown(self.client.get(f'/present/wall/?screen={n + 1}')), self.names[n * 4:n * 4 + 4])
+        r = self.client.get('/present/wall/?screen=4')
+        self.assertContains(r, 'Screen 4 of 4')
         self.assertContains(r, '77')
 
     def test_custom_split_and_picker(self):
@@ -664,8 +663,8 @@ class SplitProjectorTests(TestCase):
         r = self.client.get('/present/wall/')
         self.assertContains(r, 'Screen 3')
         self.assertContains(r, 'election=governorship&amp;screen=1')
-        self.assertContains(r, 'election=presidential&amp;screen=3')
-        self.assertContains(r, 'testserver/ptv3')
+        self.assertContains(r, 'election=presidential&amp;screen=4')
+        self.assertContains(r, 'testserver/ptv4')
         r = self.client.get('/present/wall/?screen=9')       # out of range -> the picker, not an error
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Open one link on each TV')
@@ -681,7 +680,7 @@ class SplitProjectorTests(TestCase):
         r = self.client.get('/present/wall/?screen=1')
         self.assertContains(r, 'Lga 02 school')
         self.assertNotContains(r, 'Lga 14 school')
-        self.assertContains(self.client.get('/present/wall/?screen=3'), 'Lga 14 school')
+        self.assertContains(self.client.get('/present/wall/?screen=4'), 'Lga 14 school')
 
     def test_short_tv_links(self):
         self.assertRedirects(self.client.get('/tv2'), '/present/wall/?election=governorship&screen=2', fetch_redirect_response=False)

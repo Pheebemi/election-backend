@@ -130,7 +130,7 @@ def present(request):
     })
 
 
-WALL_SPLIT = (6, 6, 4)   # LGAs per screen in the situation room: 3 TVs
+WALL_SPLIT = (4, 4, 4, 4)   # LGAs per screen in the situation room: 4 TVs
 
 
 def _wall_split(raw):
@@ -186,7 +186,7 @@ def present_wall(request):
 
 
 def tv_screen(request, number, election='governorship'):
-    """Short links for typing on a TV remote: /tv1../tv3 (Governorship), /ptv1../ptv3 (Presidential)."""
+    """Short links for typing on a TV remote: /tv1../tv4 (Governorship), /ptv1../ptv4 (Presidential)."""
     return redirect(f"{reverse('web:present_wall')}?{urlencode({'election': election, 'screen': number})}")
 
 

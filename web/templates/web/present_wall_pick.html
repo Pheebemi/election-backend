@@ -6,7 +6,7 @@
   <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Open one link on each TV, then press <kbd class="rounded border px-1">F</kbd> for full screen. The numbers update every 30 seconds.</p>
   {% for row in rows %}
   <h2 class="mt-8 text-lg font-bold">{{ row.election.name }}</h2>
-  <div class="mt-3 grid gap-4 sm:grid-cols-3">
+  <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     {% for s in row.screens %}
     <a href="{{ s.url }}" target="_blank" rel="noopener" class="block rounded-2xl border border-slate-200 p-5 transition hover:border-brand-400 hover:shadow dark:border-white/10">
       <p class="text-lg font-bold">Screen {{ s.number }}</p>
