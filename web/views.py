@@ -97,7 +97,29 @@ def pick(queryset, value):
 # Public pages
 # ---------------------------------------------------------------------------
 
-@never_cache
+PUBLIC_CACHE_SECONDS = 10
+
+
+def public_cache(view):
+    """Public live pages (home, projector, TV screens): Vercel's CDN keeps one shared
+    copy for PUBLIC_CACHE_SECONDS, so a crowd of viewers costs the database a few page
+    builds a minute instead of one per viewer. Browsers always ask again (max-age=0),
+    and signed-in people (whose page shows their Dashboard link) are never cached."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        response = never_cache(view)(request, *args, **kwargs)
+        if request.user.is_authenticated or response.status_code != 200 or response.cookies:
+            return response
+        del response['Expires']
+        response['Cache-Control'] = 'public, max-age=0, must-revalidate'
+        cdn = f'public, max-age={PUBLIC_CACHE_SECONDS}, stale-while-revalidate={PUBLIC_CACHE_SECONDS * 2}'
+        response['CDN-Cache-Control'] = cdn
+        response['Vercel-CDN-Cache-Control'] = cdn
+        return response
+    return wrapped
+
+
+@public_cache
 def home(request):
     current_election(request)
     board = services.results_board(request)
@@ -117,7 +139,7 @@ def home(request):
     })
 
 
-@never_cache
+@public_cache
 def present(request):
     current_election(request)
     board = services.results_board(request)
@@ -142,7 +164,7 @@ def _wall_split(raw):
     return sizes if sizes and all(0 < n <= 9 for n in sizes) else WALL_SPLIT
 
 
-@never_cache
+@public_cache
 def present_wall(request):
     """Split projector: each TV opens ``?screen=N`` and shows its own group of
     LGAs side by side, all at once (no slides). The plain projector stays as is."""

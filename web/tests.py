@@ -685,3 +685,35 @@ class SplitProjectorTests(TestCase):
     def test_short_tv_links(self):
         self.assertRedirects(self.client.get('/tv2'), '/present/wall/?election=governorship&screen=2', fetch_redirect_response=False)
         self.assertRedirects(self.client.get('/ptv3/'), '/present/wall/?election=presidential&screen=3', fetch_redirect_response=False)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class PublicCacheTests(TestCase):
+    """Public live pages: one shared CDN copy for 10 s for anonymous viewers; never for signed-in people."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_user('chief', password='pw-123456!', role=User.ADMIN)
+        lga = LocalGovernmentArea.objects.create(name='Jalingo', code='07')
+        PollingUnit.objects.create(name='Barade School', ward=Ward.objects.create(name='Barade', lga=lga))
+
+    def test_anonymous_pages_are_shared_for_10_seconds(self):
+        for url in ['/', '/present/', '/present/wall/?screen=1', '/present/wall/']:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertEqual(r['Cache-Control'], 'public, max-age=0, must-revalidate', url)
+            self.assertIn('max-age=10', r['Vercel-CDN-Cache-Control'], url)
+            self.assertNotIn('Set-Cookie', str(r.cookies), url)
+
+    def test_signed_in_pages_are_never_cached(self):
+        self.client.login(username='chief', password='pw-123456!')
+        r = self.client.get('/')
+        self.assertContains(r, 'Dashboard')
+        self.assertIn('no-cache', r['Cache-Control'])
+        self.assertIn('private', r['Cache-Control'])
+        self.assertFalse(r.has_header('Vercel-CDN-Cache-Control'))
+
+    def test_dashboard_pages_stay_uncached(self):
+        self.client.login(username='chief', password='pw-123456!')
+        r = self.client.get('/dashboard/')
+        self.assertFalse(r.has_header('Vercel-CDN-Cache-Control'))

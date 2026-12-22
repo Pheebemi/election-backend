@@ -104,7 +104,6 @@
     if (busy) return;
     busy = true;
     var url = window.location.pathname + window.location.search;
-    url += (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();
     fetch(url, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.text() : null; })
       .then(function (html) {
