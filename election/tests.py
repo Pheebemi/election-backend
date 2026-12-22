@@ -1,3 +1,5 @@
+from django.test import TestCase, override_settings
+from .models import ElectionResult, PoliticalParty, PollingUnit, Ward, WardResult
 from rest_framework.test import APITestCase
 
 from .models import LocalGovernmentArea, User
@@ -165,3 +167,49 @@ class TickerAndReportTests(ResultsFixture):
         self.assertTrue(r.data['wards'][0]['override'])
         self.client.force_authenticate(self.clerk)
         self.assertEqual(self.client.get('/api/results/lga_report/', {'lga': self.wukari.id}).status_code, 404)
+
+
+from rest_framework.test import APIClient as _APIClient
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
+class ApiScopeTests(TestCase):
+    """Security: through the API a clerk cannot move results into another LGA or enter negative votes."""
+
+    @classmethod
+    def setUpTestData(cls):
+        a = LocalGovernmentArea.objects.create(name='A', code='01')
+        b = LocalGovernmentArea.objects.create(name='B', code='02')
+        cls.wa = Ward.objects.create(name='wa', lga=a)
+        cls.wb = Ward.objects.create(name='wb', lga=b)
+        cls.pa = PollingUnit.objects.create(name='pa', ward=cls.wa)
+        cls.pb = PollingUnit.objects.create(name='pb', ward=cls.wb)
+        cls.apc = PoliticalParty.objects.create(name='APC', abbreviation='APC', color='#000')
+        cls.clerk = User.objects.create_user('c', password='pw-123456!')
+        cls.clerk.assigned_lgas.add(a)
+
+    def setUp(self):
+        self.api = _APIClient()
+        self.api.force_authenticate(self.clerk)
+
+    def test_cannot_move_result_to_other_lga(self):
+        r = ElectionResult.objects.create(polling_unit=self.pa, party=self.apc, votes=5)
+        x = self.api.patch(f'/api/results/{r.id}/', {'polling_unit': self.pb.id, 'votes': 999}, format='json')
+        self.assertEqual(x.status_code, 403)
+        r.refresh_from_db()
+        self.assertEqual((r.polling_unit_id, r.votes), (self.pa.id, 5))
+
+    def test_cannot_move_ward_override_to_other_lga(self):
+        w = WardResult.objects.create(ward=self.wa, party=self.apc, votes=3)
+        self.assertEqual(self.api.patch(f'/api/ward-results/{w.id}/', {'ward': self.wb.id}, format='json').status_code, 403)
+        w.refresh_from_db()
+        self.assertEqual(w.ward_id, self.wa.id)
+
+    def test_negative_votes_refused(self):
+        r = ElectionResult.objects.create(polling_unit=self.pa, party=self.apc, votes=5)
+        self.assertEqual(self.api.patch(f'/api/results/{r.id}/', {'votes': -50}, format='json').status_code, 400)
+        x = self.api.post('/api/results/bulk_create/', {'polling_unit_id': self.pa.id,
+                          'results': [{'party_id': self.apc.id, 'votes': -1}]}, format='json')
+        self.assertEqual(x.status_code, 400)
+        r.refresh_from_db()
+        self.assertEqual(r.votes, 5)

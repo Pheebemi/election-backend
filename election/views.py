@@ -482,6 +482,13 @@ class ElectionResultViewSet(viewsets.ModelViewSet):
             self._assert_lga_allowed(pu.ward.lga_id)
         serializer.save(entered_by=self.request.user, election=request_election(self.request))
 
+    def perform_update(self, serializer):
+        """A clerk may not move a result into a polling unit outside their LGAs."""
+        pu = serializer.validated_data.get('polling_unit')
+        if pu is not None:
+            self._assert_lga_allowed(pu.ward.lga_id)
+        serializer.save(entered_by=self.request.user)
+
     @action(detail=False, methods=['post'])
     def bulk_create(self, request):
         """Bulk create/update election results for a polling unit"""
@@ -772,6 +779,15 @@ class WardResultViewSet(viewsets.ModelViewSet):
                 from rest_framework.exceptions import PermissionDenied
                 raise PermissionDenied('You are not assigned to this LGA.')
         serializer.save(entered_by=self.request.user, election=request_election(self.request))
+
+    def perform_update(self, serializer):
+        """A clerk may not move a ward override into a ward outside their LGAs."""
+        ward = serializer.validated_data.get('ward')
+        ids = visible_lga_ids(self.request.user)
+        if ward is not None and ids is not None and ward.lga_id not in ids:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('You are not assigned to this LGA.')
+        serializer.save(entered_by=self.request.user)
 
     @action(detail=False, methods=['post'])
     def bulk_create(self, request):

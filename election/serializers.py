@@ -117,6 +117,7 @@ class ElectionResultSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at'
         ]
         read_only_fields = ['entered_by']
+        extra_kwargs = {'votes': {'min_value': 0}}
 
 
 class ElectionResultCreateSerializer(serializers.Serializer):
@@ -124,7 +125,7 @@ class ElectionResultCreateSerializer(serializers.Serializer):
     polling_unit_id = serializers.IntegerField()
     results = serializers.ListField(
         child=serializers.DictField(
-            child=serializers.IntegerField()
+            child=serializers.IntegerField(min_value=0)   # party_id and votes: never negative
         )
     )
     
@@ -165,11 +166,12 @@ class WardResultSerializer(serializers.ModelSerializer):
             'votes', 'entered_by', 'entered_by_username', 'created_at', 'updated_at'
         ]
         read_only_fields = ['entered_by']
+        extra_kwargs = {'votes': {'min_value': 0}}
 
 
 class WardResultCreateSerializer(serializers.Serializer):
     ward_id = serializers.IntegerField()
-    results = serializers.ListField(child=serializers.DictField(child=serializers.IntegerField()))
+    results = serializers.ListField(child=serializers.DictField(child=serializers.IntegerField(min_value=0)))
 
     def validate(self, attrs):
         if not Ward.objects.filter(id=attrs.get('ward_id')).exists():
