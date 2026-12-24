@@ -28,12 +28,12 @@ keeps to plain CSS. Governorship and Presidential have different backgrounds.
   </header>
   {% block main %}{% endblock %}
   <footer class="ticker">
-    <p class="ticker-label">Just reported</p>
+    <p class="ticker-label">Latest reports</p>
     <div class="ticker-window" data-ticker>
       {% if latest %}
       <div class="ticker-strip" style="animation-duration: {{ ticker_seconds }}s">
         {% for copy in "01" %}
-        <p {% if forloop.last %}aria-hidden="true"{% endif %}>{% for r in latest %}<span class="tick"><time>{{ r.at|date:"H:i" }}</time><b>{{ r.lga|nice }}</b><span>{{ r.ward|nice }} ward</span><strong>{{ r.polling_unit }}</strong></span>{% endfor %}</p>
+        <p {% if forloop.last %}aria-hidden="true"{% endif %}>{% for r in latest %}<span class="tick"><time>{{ r.at|day_time }}</time><b>{{ r.lga|nice }}</b><span>{{ r.ward|nice }} ward</span><strong>{{ r.polling_unit }}</strong></span>{% endfor %}</p>
         {% endfor %}
       </div>
       {% else %}

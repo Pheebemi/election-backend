@@ -761,3 +761,13 @@ class BigScreenLookTests(TestCase):
         self.assertEqual(len(names), 16)
         shapes = services.lga_shapes([{'name': n.upper()} for n in names])['shapes']
         self.assertTrue(all(s['lga'] for s in shapes))
+
+    def test_reports_from_another_day_show_their_date(self):
+        from datetime import datetime, timezone as tz
+        from unittest.mock import patch
+        from web.templatetags.portal import day_time
+        # 23:30 UTC on the 4th is already 00:30 on the 5th in Nigeria.
+        with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 4, 23, 30, tzinfo=tz.utc)):
+            self.assertEqual(day_time(datetime(2026, 12, 4, 23, 10, tzinfo=tz.utc)), '00:10')
+            self.assertEqual(day_time(datetime(2026, 12, 4, 10, 34, tzinfo=tz.utc)), '4 Dec, 11:34')
+        self.assertEqual(day_time(None), '')

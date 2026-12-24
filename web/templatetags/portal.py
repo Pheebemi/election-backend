@@ -1,6 +1,8 @@
 import re
 
 from django import template
+from django.utils import timezone
+from django.utils.formats import date_format
 
 register = template.Library()
 
@@ -32,7 +34,6 @@ def ago(value):
     """'just now', '5 min ago', '2 hr ago', '3 d ago' - like the old frontend."""
     if not value:
         return '—'
-    from django.utils import timezone
     secs = max(0, int((timezone.now() - value).total_seconds()))
     if secs < 60:
         return 'just now'
@@ -69,3 +70,12 @@ def ink(color):
         return '#ffffff' if 1.05 / (_luminance(color) + 0.05) >= 3.4 else '#04170e'
     except (TypeError, ValueError, IndexError):
         return '#ffffff'
+
+
+@register.filter
+def day_time(moment):
+    """'11:34' for today, '4 Dec, 11:34' for any other day, in Nigerian time."""
+    if not moment:
+        return ''
+    local = timezone.localtime(moment)
+    return date_format(local, 'H:i' if local.date() == timezone.localdate() else 'j M, H:i')
