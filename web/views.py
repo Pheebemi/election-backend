@@ -144,9 +144,12 @@ def present(request):
     current_election(request)
     board = services.results_board(request)
     latest = services.latest(request, limit=20)
+    for lga in board['lgas']:
+        lga['key'] = services.normalize(lga['name'])
     return render(request, 'web/present.html', {
         'board': board,
-        'map': services.state_map(board['lgas']),
+        'map': services.lga_shapes(board['lgas']),
+        'won': services.lgas_won(board['lgas']),
         'latest': latest,
         'ticker_seconds': max(30, len(latest) * 6),
     })

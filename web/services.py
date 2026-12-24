@@ -133,6 +133,7 @@ def results_board(request):
             'name': row['lga'], 'total': total, 'votes': votes,
             'registered': reg, 'turnout': round(total / reg * 100, 1) if reg else 0.0,
             'winner': votes[0] if total else None,
+            'lead': votes[0]['votes'] - (votes[1]['votes'] if len(votes) > 1 else 0) if total else 0,
             'reported': s.get('reported_polling_units', 0), 'polling_units': s.get('polling_units', 0),
             'reported_pct': percent(s.get('reported_polling_units', 0), s.get('polling_units', 0)),
         })
@@ -195,6 +196,36 @@ def state_map(lgas):
             winners.append({'abbr': s['label'], 'color': s['fill']})
     return {'shapes': shapes, 'viewbox': f"0 0 {data['width']} {data['height']}", 'winners': winners,
             'count': len(shapes)}
+
+
+# Where an LGA's centre is a bad place for its name (on a border, or touching the next name).
+LABEL_SHIFT = {'takum': (-10, -30), 'ussa': (22, 26), 'ibi': (-92, 62), 'donga': (-46, 6),
+               'karim lamido': (28, -20), 'yorro': (-2, 38), 'zing': (8, -4),
+               'ardo kola': (-26, 14), 'jalingo': (-8, 0)}
+
+
+def lga_shapes(lgas):
+    """The projector's map: every LGA's outline, name position and result."""
+    data = _map_data()
+    by_key = {normalize(l['name']): l for l in lgas}
+    shapes = []
+    for s in data['lgas']:
+        dx, dy = LABEL_SHIFT.get(s['key'], (0, 0))
+        shapes.append({'key': s['key'], 'd': s['d'], 'x': round(s['cx'] + dx), 'y': round(s['cy'] + dy),
+                       'name': s['name'], 'lga': by_key.get(s['key'])})
+    return {'shapes': shapes, 'viewbox': f"0 0 {data['width']} {data['height']}"}
+
+
+def lgas_won(lgas):
+    """How many LGAs each party leads, most first, plus how many have no result yet."""
+    count = {}
+    for l in lgas:
+        if l['winner'] and l['lead']:
+            row = count.setdefault(l['winner']['abbr'], {'abbr': l['winner']['abbr'], 'color': l['winner']['color'], 'n': 0})
+            row['n'] += 1
+    return {'parties': sorted(count.values(), key=lambda c: -c['n']),
+            'waiting': sum(1 for l in lgas if not l['total']),
+            'tied': sum(1 for l in lgas if l['winner'] and not l['lead'])}
 
 
 def polling_units(ward, election):

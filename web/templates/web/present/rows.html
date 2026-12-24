@@ -1,0 +1,11 @@
+{% load portal %}<ol class="rows">
+  {% for v in votes %}
+  <li class="row" data-key="{{ v.abbr }}">
+    <span class="logo">{% if v.logo %}<img src="{{ v.logo }}" alt="">{% else %}<b style="background: {{ v.color }}; color: {{ v.color|ink }}">{{ v.abbr }}</b>{% endif %}</span>
+    <span class="abbr">{{ v.abbr }}</span>
+    <span class="track"><i {% if not v.votes %}hidden {% endif %}style="width: {{ v.bar|stringformat:'s' }}%; background: {{ v.color }}"></i></span>
+    <span class="votes" data-n>{{ v.votes|num }}</span>
+    <span class="pct">{{ v.pct|floatformat:1 }}%</span>
+  </li>
+  {% endfor %}
+</ol>

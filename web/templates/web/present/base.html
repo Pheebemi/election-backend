@@ -1,0 +1,51 @@
+{% load static portal %}<!doctype html>
+{% comment %}
+The big screens (projector and TVs). Stands alone, without the portal's Tailwind
+stylesheet: smart TVs run older browsers that cannot read it, so present.css
+keeps to plain CSS. Governorship and Presidential have different backgrounds.
+{% endcomment %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %}</title>
+  <meta name="theme-color" content="#0b5a3a">
+  <link rel="icon" href="{% static 'web/img/favicon.ico' %}" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'web/img/favicon-32.png' %}">
+  <link rel="preload" href="{% static 'web/fonts/archivo-latin-wdth-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'web/css/present.css' %}">
+</head>
+<body class="is-{{ election.slug }}">
+<div class="stage" data-present data-layout="2">
+  <header class="top" data-live="top">
+    <img class="top-logo" src="{% static 'web/img/apc-logo.png' %}" alt="APC">
+    <div class="top-name">
+      <p class="top-election">{{ election.name }}</p>
+      <p class="top-site">Agbu Kefas 2027{% block place %}{% endblock %}</p>
+    </div>
+    {% block top %}{% endblock %}
+    <p class="status" data-status data-time="{% now 'H:i' %}"><i></i><span>Live, updated {% now "H:i" %}</span></p>
+  </header>
+  {% block main %}{% endblock %}
+  <footer class="ticker">
+    <p class="ticker-label">Just reported</p>
+    <div class="ticker-window" data-ticker>
+      {% if latest %}
+      <div class="ticker-strip" style="animation-duration: {{ ticker_seconds }}s">
+        {% for copy in "01" %}
+        <p {% if forloop.last %}aria-hidden="true"{% endif %}>{% for r in latest %}<span class="tick"><time>{{ r.at|date:"H:i" }}</time><b>{{ r.lga|nice }}</b><span>{{ r.ward|nice }} ward</span><strong>{{ r.polling_unit }}</strong></span>{% endfor %}</p>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="ticker-empty">No polling unit has reported yet. New reports will show here.</p>
+      {% endif %}
+    </div>
+  </footer>
+  <div class="controls" data-controls>
+    {% block controls %}{% endblock %}
+    <button type="button" data-full aria-label="Full screen" title="Full screen (F)">{% include "web/includes/icon.html" with name="maximize" cls="ico" %}</button>
+  </div>
+</div>
+<script src="{% static 'web/js/present.js' %}"></script>
+</body>
+</html>

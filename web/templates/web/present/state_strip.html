@@ -1,0 +1,8 @@
+{% load portal %}<div class="strip">
+  <p class="strip-name">Whole state</p>
+  {% if board.grand_total %}
+  <div class="strip-bar">
+    {% for v in board.totals %}{% if v.votes %}<span class="{% if v.pct < 4 %}is-thin{% elif v.pct < 9 %}is-small{% endif %}" style="flex-grow: {{ v.votes }}; background: {{ v.color }}; color: {{ v.color|ink }}"><b>{{ v.abbr }}</b> <em>{{ v.pct|floatformat:1 }}%</em></span>{% endif %}{% endfor %}
+  </div>
+  {% else %}<p class="strip-none">No votes counted yet</p>{% endif %}
+</div>

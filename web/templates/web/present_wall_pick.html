@@ -1,22 +1,27 @@
 {% extends "web/base.html" %}
-{% block title %}Split screens · Agbu Kefas 2027{% endblock %}
+{% load portal %}
+{% block title %}Split screens | Agbu Kefas 2027{% endblock %}
 {% block body %}
-<main class="mx-auto max-w-6xl px-4 py-10">
-  <h1 class="text-2xl font-bold">Split screens</h1>
-  <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Open one link on each TV, then press <kbd class="rounded border px-1">F</kbd> for full screen. The numbers update every 30 seconds.</p>
+{# Each card is drawn like the TV it opens, with its Local Governments where they will be. #}
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+  <h1 class="text-4xl font-extrabold tracking-tight">Split screens</h1>
+  <p class="mt-3 max-w-2xl text-lg text-slate-600 dark:text-slate-300">Open one link on each TV: type the address under its picture in the TV's web browser. The numbers then update by themselves every 30 seconds.</p>
   {% for row in rows %}
-  <h2 class="mt-8 text-lg font-bold">{{ row.election.name }}</h2>
-  <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <h2 class="mt-10 text-2xl font-extrabold">{{ row.election.name }}</h2>
+  <div class="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
     {% for s in row.screens %}
-    <a href="{{ s.url }}" target="_blank" rel="noopener" class="block min-w-0 overflow-hidden rounded-2xl border border-slate-200 p-5 transition hover:border-brand-400 hover:shadow dark:border-white/10">
-      <p class="text-lg font-bold">Screen {{ s.number }}</p>
-      <p class="text-sm text-slate-500 dark:text-slate-400">{{ row.election.name }} · {{ s.lgas|length }} Local Governments</p>
-      {% if s.short %}<p class="mt-1 text-sm">On the TV type: <span class="block break-all font-mono font-bold">{{ request.get_host }}{{ s.short }}</span></p>{% endif %}
-      <ul class="mt-3 space-y-0.5 text-sm">{% for l in s.lgas %}<li>{{ l.name }}</li>{% endfor %}</ul>
+    <a href="{{ s.url }}" target="_blank" rel="noopener" class="group block min-w-0 rounded-xl focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-gold-400">
+      <span class="flex aspect-video flex-col rounded-xl p-2.5 text-white ring-4 ring-slate-900 transition group-hover:ring-gold-400 dark:ring-slate-600 dark:group-hover:ring-gold-400 {% if row.election.slug == 'presidential' %}bg-[#16337a]{% else %}bg-[#0b5a3a]{% endif %}">
+        <span class="px-0.5 text-base leading-none font-extrabold">Screen {{ s.number }}</span>
+        <span class="mt-2 grid min-h-0 flex-1 grid-cols-2 gap-1.5">
+          {% for l in s.lgas %}<span class="flex min-w-0 items-center justify-center rounded-md bg-white px-1 text-center text-[0.8125rem] leading-tight font-bold text-slate-900">{{ l.name|nice }}</span>{% endfor %}
+        </span>
+      </span>
+      {% if s.short %}<span class="mt-3 block text-center text-lg font-extrabold break-all group-hover:underline">{{ request.get_host }}{{ s.short }}</span>{% else %}<span class="mt-3 block text-center text-lg font-extrabold group-hover:underline">Open screen {{ s.number }}</span>{% endif %}
     </a>
     {% endfor %}
   </div>
   {% endfor %}
-  <p class="mt-8 text-sm"><a href="{% url 'web:present' %}" class="underline">Back to the normal projector</a></p>
+  <p class="mt-12 text-slate-600 dark:text-slate-300">Only one screen? Use the <a href="{% url 'web:present' %}" class="font-bold text-brand-700 underline dark:text-brand-300">normal projector</a>. It shows the whole state, then each Local Government in turn.</p>
 </main>
 {% endblock %}

@@ -3,6 +3,7 @@ from django.test import TestCase, override_settings
 from election.models import (
     Election, ElectionResult, LocalGovernmentArea, PoliticalParty, PollingUnit, ResultChange, User, Ward, WardResult,
 )
+from web import services
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
@@ -717,3 +718,46 @@ class PublicCacheTests(TestCase):
         self.client.login(username='chief', password='pw-123456!')
         r = self.client.get('/dashboard/')
         self.assertFalse(r.has_header('Vercel-CDN-Cache-Control'))
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class BigScreenLookTests(TestCase):
+    """The projector and TV design: tidy names, readable colours, every LGA on the map."""
+
+    def test_names_have_matching_capitals(self):
+        from web.templatetags.portal import nice
+        self.assertEqual(nice('KARIM LAMIDO'), 'Karim Lamido')
+        self.assertEqual(nice('Ardo-kola'), 'Ardo-Kola')
+        self.assertEqual(nice("KARIM 'A'"), "Karim 'A'")
+        self.assertEqual(nice('SARKIN DUTSE II'), 'Sarkin Dutse II')
+        self.assertEqual(nice(None), '')
+
+    def test_text_on_a_party_colour_can_be_read(self):
+        from web.templatetags.portal import ink
+        self.assertEqual(ink('#7c3aed'), '#ffffff')
+        self.assertEqual(ink('#F23D0E'), '#ffffff')
+        self.assertEqual(ink('#3ba3e8'), '#04170e')
+        self.assertEqual(ink('#bee6b0'), '#04170e')
+        self.assertEqual(ink(''), '#ffffff')
+
+    def test_empty_projector_and_wall_open(self):
+        for url in ('/present/', '/present/?election=presidential', '/present/wall/?screen=1'):
+            with self.subTest(url=url):
+                r = self.client.get(url)
+                self.assertIn(r.status_code, (200, 302))
+                self.assertNotContains(r, '{#')
+        self.assertContains(self.client.get('/present/'), 'Waiting for the first result')
+
+    def test_ties_and_missing_results_are_not_called_a_lead(self):
+        a = {'abbr': 'APC', 'color': '#3ba3e8', 'votes': 10}
+        won = services.lgas_won([
+            {'winner': a, 'lead': 4, 'total': 16}, {'winner': a, 'lead': 0, 'total': 20},
+            {'winner': None, 'lead': 0, 'total': 0}])
+        self.assertEqual(won['parties'], [{'abbr': 'APC', 'color': '#3ba3e8', 'n': 1}])
+        self.assertEqual((won['tied'], won['waiting']), (1, 1))
+
+    def test_projector_map_knows_every_lga(self):
+        names = [s['name'] for s in services.lga_shapes([])['shapes']]
+        self.assertEqual(len(names), 16)
+        shapes = services.lga_shapes([{'name': n.upper()} for n in names])['shapes']
+        self.assertTrue(all(s['lga'] for s in shapes))
